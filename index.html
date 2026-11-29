@@ -159,29 +159,20 @@ textarea{min-height:75px}
 <a class="btn secondary" href="#" onclick="market('autoscout24.nl');return false">AutoScout24 ↗</a><a class="btn secondary" href="#" onclick="market('marktplaats.nl');return false">Marktplaats ↗</a><a class="btn secondary" href="#" onclick="market('mobile.de');return false">mobile.de ↗</a>
 </div><p class="hint">Zoeklinks openen vergelijkbare advertenties. Advertentiegegevens worden niet automatisch ingelezen.</p>
 <div class="panel card" id="photoMarketPanel">
- <div class="cardhead">📸 Foto naar complete marktvergelijking</div>
+ <div class="cardhead">📊 Marktvergelijking op basis van RDW</div>
  <div class="cardbody">
-  <p class="hint">Upload een foto van de auto als visuele referentie. VVA gebruikt de voertuiggegevens uit RDW en je aanvullingen om vergelijkbare occasions te zoeken. Advertentieprijzen worden pas meegenomen nadat je ze hebt gecontroleerd en vastgelegd.</p>
-  <div class="formgrid">
-   <div style="grid-column:1/-1">
-    <label for="marketPhotoInput">Autofoto</label>
-    <input id="marketPhotoInput" type="file" accept="image/*" capture="environment" onchange="previewMarketPhoto(this)"/>
-    <img id="marketPhotoPreview" alt="Geselecteerde autofoto" style="display:none;max-width:100%;max-height:230px;object-fit:contain;border-radius:10px;margin-top:8px"/>
-   </div>
-   <div><label for="marketMileage">Kilometerstand (km)</label><input id="marketMileage" type="number" min="0" placeholder="Overgenomen uit voertuiggegevens"/></div>
+  <p class="hint">VVA neemt de beschikbare voertuiggegevens rechtstreeks over uit de RDW-opvraag. Je hoeft merk, model, bouwjaar en brandstof niet opnieuw in te voeren.</p>
+  <div class="result" id="photoMarketProfile" style="margin-top:10px">Voer eerst een kenteken in en haal de RDW-gegevens op. Het voertuigprofiel verschijnt hier automatisch.</div>
+  <div class="formgrid" style="margin-top:12px">
    <div><label for="marketRadius">Zoekgebied</label><select id="marketRadius"><option value="nl">Nederland</option><option value="de">Nederland + Duitsland</option><option value="eu">Nederland + Duitsland + België</option></select></div>
-   <div><label for="marketYearFrom">Bouwjaar vanaf</label><input id="marketYearFrom" type="number" min="1950" placeholder="Bijv. 2020"/></div>
-   <div><label for="marketYearTo">Bouwjaar t/m</label><input id="marketYearTo" type="number" min="1950" placeholder="Bijv. 2024"/></div>
   </div>
   <div class="actions">
-   <button type="button" onclick="preparePhotoMarketSearch()">🔎 Maak vergelijkbare zoekopdrachten</button>
-   <button type="button" class="secondary" onclick="clearMarketPhoto()">Foto wissen</button>
+   <button type="button" onclick="preparePhotoMarketSearch()">🔎 Zoek vergelijkbare occasions</button>
   </div>
   <div id="photoMarketSearchLinks" class="marketlinks" style="margin-top:10px"></div>
-  <div class="result" id="photoMarketProfile" style="margin-top:10px">Vul eerst een kenteken in en haal de RDW-gegevens op. Controleer merk, model, uitvoering en kilometerstand.</div>
   <div class="divider" style="margin:14px 0;border-top:1px solid var(--line)"></div>
   <b>Vergelijkingsadvertenties vastleggen</b>
-  <p class="hint">Open een zoekopdracht, controleer de advertentie en vul de gegevens hieronder handmatig in. VVA rekent daarna het prijsbeeld uit. Er worden geen advertenties automatisch uit websites overgenomen.</p>
+  <p class="hint">Open een zoekopdracht, selecteer advertenties die qua uitvoering en staat vergelijkbaar zijn en leg de vraagprijs vast. VVA berekent daarna het prijsbeeld.</p>
   <div class="formgrid">
    <div><label for="marketAdPlatform">Platform</label><select id="marketAdPlatform"><option>AutoScout24</option><option>Marktplaats</option><option>mobile.de</option><option>Overig</option></select></div>
    <div><label for="marketAdPrice">Vraagprijs (€)</label><input id="marketAdPrice" type="number" min="0" step="1" placeholder="Bijv. 24950"/></div>
@@ -192,7 +183,7 @@ textarea{min-height:75px}
   </div>
   <div class="actions"><button type="button" onclick="addMarketAd()">+ Advertentie toevoegen</button><button type="button" class="secondary" onclick="clearMarketAds()">Vergelijking leegmaken</button></div>
   <div id="marketComparisonResults" style="margin-top:12px"></div>
-  <p class="hint">Indicatie op basis van door jou gecontroleerde advertenties. Vraagprijzen zijn geen gerealiseerde verkoopprijzen. Vergelijk alleen voertuigen met voldoende overeenkomende uitvoering, bouwjaar, kilometerstand en staat.</p>
+  <p class="hint">De marktindicatie is gebaseerd op door jou gecontroleerde vraagprijzen, niet op gerealiseerde verkoopprijzen. Vergelijk voertuigen met voldoende overeenkomende uitvoering, bouwjaar, kilometerstand en staat.</p>
  </div>
 </div>
 </div></div>
@@ -704,7 +695,7 @@ async function lookupRDW(){
  $('plate').value=plate;
  $('status').textContent='RDW-voertuiggegevens en brandstofgegevens worden opgehaald…';clearVehiclePhoto();clearEnergyResults('Voertuig gewijzigd; zoek laadpunten of tankstations opnieuw.');
  const clear=['make','model','first','nlfirst','km','category','body','color','fuel','power','epower','battery','range','mass','catalogue','apk','co2','emission','seats','doors','cylinders','displacement','massEmpty','maxMass','towBraked','towUnbraked','length','width','height','wheelbase','euroCategory','vehicleType','regDate','grossBpmRdw','fuelCombined','fuelCity','fuelOutside','co2Weighted','emissionCode','electricPower','hybridClass','odometerJudgement','odometerYear'];
- clear.forEach(id=>$(id).value='');$('rdwsource').value='Bezig…';
+ clear.forEach(id=>$(id).value='');syncMarketProfile();$('rdwsource').value='Bezig…';
  try{
   const mainUrl='https://opendata.rdw.nl/resource/m9d7-ebf2.json?kenteken='+encodeURIComponent(plate)+'&$limit=1';
   const mainResult=await fetchRdwJsonWithFallback(mainUrl);
@@ -758,6 +749,7 @@ async function lookupRDW(){
   }catch(fuelError){fuelNote='Brandstofdataset niet bereikbaar'}
   if(requestId!==rdwLookupSequence)return;
   $('rdwsource').value='RDW Open Data – basis + brandstof';
+  syncMarketProfile();
   autoFillEvFromVehicle('RDW Open Data');
   $('status').textContent='RDW-gegevens opgehaald. '+fuelNote+'. Beschikbare EV-gegevens zijn automatisch overgenomen; accucapaciteit en batterijgezondheid zijn niet in RDW Open Data beschikbaar en blijven handmatig. Terugroepacties worden apart gecontroleerd met de knop hieronder.';
   await updateVehiclePhoto();if(requestId!==rdwLookupSequence)return;saveLastVehicle();await lookupRecalls();
@@ -767,7 +759,7 @@ async function lookupRDW(){
   try{
    const cache=JSON.parse(localStorage.getItem('vva_vehicle_cache')||'{}');
    const saved=cache[plate];
-   if(saved&&saved.fields){Object.entries(saved.fields).forEach(([id,value])=>{if($(id))$(id).value=value??'';});restored=true;}
+   if(saved&&saved.fields){Object.entries(saved.fields).forEach(([id,value])=>{if($(id))$(id).value=value??'';});restored=true;}if(restored)syncMarketProfile();
   }catch(cacheError){}
   $('rdwsource').value=restored?'Opgeslagen voertuiggegevens':'Ophalen mislukt';
   $('status').textContent=restored
@@ -1220,28 +1212,31 @@ function calcImport(){const price=n('importPrice'),freight=n('freight'),rate=n('
 
 // Foto-naar-marktvergelijking: foto blijft lokaal op het apparaat; advertenties worden bewust handmatig gecontroleerd.
 let marketAds=[];
-function previewMarketPhoto(input){
- const file=input&&input.files&&input.files[0];if(!file)return;
- if(!file.type.startsWith('image/')){alert('Kies een afbeeldingsbestand.');input.value='';return}
- const img=$('marketPhotoPreview');img.src=URL.createObjectURL(file);img.style.display='block';
- $('photoMarketProfile').textContent='Foto geladen. De afbeelding blijft in deze browsersessie op je apparaat. Voor voertuigidentificatie gebruikt VVA de RDW-gegevens; controleer dat deze bij de foto horen.';
+function syncMarketProfile(){
+ const make=v('make'),model=v('model'),first=v('first'),fuel=v('fuel'),body=v('body'),category=v('category'),variant=v('vehicleType');
+ const parts=[make,model,variant,first?('Eerste toelating '+first):'',fuel,body,category].filter(Boolean);
+ const el=$('photoMarketProfile');
+ if(!el)return;
+ if(!make&&!model){el.textContent='Voer eerst een kenteken in en haal de RDW-gegevens op. Het voertuigprofiel verschijnt hier automatisch.';return}
+ el.innerHTML='<b>RDW-voertuigprofiel</b><br>'+parts.map(x=>esc(String(x))).join(' · ');
 }
-function clearMarketPhoto(){const i=$('marketPhotoInput');if(i)i.value='';const p=$('marketPhotoPreview');if(p){if(p.src.startsWith('blob:'))URL.revokeObjectURL(p.src);p.removeAttribute('src');p.style.display='none';}}
 function preparePhotoMarketSearch(){
- const make=v('make'),model=v('model'),year=(v('first')||'').slice(0,4),km=v('marketMileage')||v('km');
- if(!make||!model){alert('Haal eerst voertuiggegevens op via RDW of vul merk en model in.');return}
- if(!$('marketMileage').value&&km)$('marketMileage').value=km;
- const q=[make,model,year, v('fuel'), 'occasion'].filter(Boolean).join(' ');
- const radius=v('marketRadius'),y1=v('marketYearFrom'),y2=v('marketYearTo');
- const terms=[q,km?km+' km':'',y1?'vanaf '+y1:'',y2?'tot '+y2:''].filter(Boolean).join(' ');
+ syncMarketProfile();
+ const make=v('make'),model=v('model');
+ if(!make||!model){alert('Haal eerst de voertuiggegevens op via RDW.');return}
+ const first=v('first'),year=first?first.slice(-4):'';
+ const fuel=v('fuel'),body=v('body'),variant=v('vehicleType'),category=v('category');
+ const terms=[make,model,variant,year,fuel,body,category,'occasion'].filter(Boolean).join(' ');
+ const radius=v('marketRadius');
  const urls=[
   ['AutoScout24','https://www.google.com/search?q='+encodeURIComponent(terms+' site:autoscout24.nl')],
   ['Marktplaats','https://www.google.com/search?q='+encodeURIComponent(terms+' site:marktplaats.nl')],
-  ['mobile.de','https://www.google.com/search?q='+encodeURIComponent(terms+' site:mobile.de')],
+  ['mobile.de','https://www.google.com/search?q='+encodeURIComponent(terms+' site:mobile.de')]
  ];
- if(radius!=='nl')urls.push(['Duitsland / België','https://www.google.com/search?q='+encodeURIComponent(terms+' gebrauchtwagen OR tweedehands auto')]);
- $('photoMarketSearchLinks').innerHTML=urls.map(([name,url])=>'<a class="btn secondary" target="_blank" rel="noopener" href="'+url+'">'+name+' ↗</a>').join('');
- $('photoMarketProfile').textContent='Zoekprofiel: '+[make,model,year, v('fuel'),km?Number(km).toLocaleString('nl-NL')+' km':''].filter(Boolean).join(' · ')+'. Controleer bij iedere advertentie of uitvoering en voertuigstaat overeenkomen.';
+ if(radius==='de'||radius==='eu')urls.push(['Duitsland – extra zoekresultaten','https://www.google.com/search?q='+encodeURIComponent(terms+' gebrauchtwagen site:mobile.de')]);
+ if(radius==='eu')urls.push(['België – extra zoekresultaten','https://www.google.com/search?q='+encodeURIComponent(terms+' tweedehands auto site:2dehands.be')]);
+ $('photoMarketSearchLinks').innerHTML=urls.map(([name,url])=>'<a class="btn secondary" href="'+url+'" target="_blank" rel="noopener">'+esc(name)+' ↗</a>').join(' ');
+ $('photoMarketProfile').innerHTML='<b>Zoekprofiel uit RDW</b><br>'+[make,model,variant,year,fuel,body,category].filter(Boolean).map(x=>esc(String(x))).join(' · ')+'<br><small>De zoekopdrachten zijn gebaseerd op de beschikbare RDW-gegevens. Controleer zelf of de advertenties dezelfde uitvoering hebben.</small>';
 }
 function addMarketAd(){
  const price=Number(v('marketAdPrice')),year=Number(v('marketAdYear')),km=Number(v('marketAdKm')),url=v('marketAdUrl').trim();
