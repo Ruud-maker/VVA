@@ -339,7 +339,8 @@ textarea{min-height:75px}
   <div class="cardhead">⚡ EV Check – batterij, actieradius &amp; gebruikskosten</div>
   <div class="cardbody">
    <p class="hint">De EV Check heeft twee niveaus. De gratis basischeck gebruikt voertuiggegevens, fabrikantgegevens en eigen invoer. De professionele batterijcheck legt meetresultaten uit een onafhankelijke test of voertuigdiagnose vast. VVA leest zelf geen OBD-data uit en voert geen fysieke accutest uit; niet-gemeten waarden worden nooit als gemeten gepresenteerd.</p>
-   <div id="evSpecLookupStatus" class="result" role="status" aria-live="polite" style="margin:10px 0">Na de RDW-kentekenopvraging zoekt VVA automatisch passende EV-modelgegevens. Bruto en netto accucapaciteit worden apart geregistreerd; batterijgezondheid vereist een echte meting.</div>
+   <div id="evSpecLookupStatus" class="result" role="status" aria-live="polite" style="margin:10px 0">Na invoer van een kenteken raadpleegt VVA de RDW-gegevens en bepaalt automatisch of het om een BEV of PHEV gaat. Aanvullende modelgegevens worden alleen ingevuld als de uitvoering betrouwbaar kan worden herkend.</div>
+   <div class="vehiclegrid" style="margin:10px 0"><label for="evDriveType">Aandrijftype volgens RDW</label><input id="evDriveType" readonly placeholder="Wordt bepaald na kentekenopvraag"></div>
    <div class="grid2" style="margin:12px 0">
     <div class="result"><b>⚡ Niveau 1 – EV Basischeck</b><p class="hint">Voertuiggegevens, capaciteit, WLTP, praktijkverbruik, actieradius en energiekosten.</p></div>
     <div class="result"><b>🔬 Niveau 2 – Professioneel batterijrapport</b><p class="hint">Vastleggen van onafhankelijke SoH-test, diagnosegegevens, meetmethode, datum en eventuele foutmeldingen.</p></div>
@@ -744,7 +745,7 @@ async function lookupRDW(){
  if(!plate){$('status').textContent='Vul eerst een kenteken in.';return}
  $('plate').value=plate;
  $('status').textContent='RDW-voertuiggegevens en brandstofgegevens worden opgehaald…';clearVehiclePhoto();clearEnergyResults('Voertuig gewijzigd; zoek laadpunten of tankstations opnieuw.');
- const clear=['importStatus','apkStatus','make','model','first','nlfirst','km','category','body','color','fuel','power','epower','battery','range','mass','catalogue','apk','co2','emission','seats','doors','cylinders','displacement','massEmpty','maxMass','towBraked','towUnbraked','length','width','height','wheelbase','euroCategory','vehicleType','regDate','grossBpmRdw','fuelCombined','fuelCity','fuelOutside','co2Weighted','emissionCode','electricPower','hybridClass','odometerJudgement','odometerYear'];
+ const clear=['importStatus','apkStatus','make','model','first','nlfirst','km','category','body','color','fuel','power','epower','battery','range','mass','catalogue','apk','co2','emission','seats','doors','cylinders','displacement','massEmpty','maxMass','towBraked','towUnbraked','length','width','height','wheelbase','euroCategory','vehicleType','regDate','grossBpmRdw','fuelCombined','fuelCity','fuelOutside','co2Weighted','emissionCode','electricPower','hybridClass','odometerJudgement','odometerYear','evDriveType'];
  clear.forEach(id=>$(id).value='');syncMarketProfile();$('rdwsource').value='Bezig…';
  try{
   const mainUrl='https://opendata.rdw.nl/resource/m9d7-ebf2.json?kenteken='+encodeURIComponent(plate)+'&$limit=1';
@@ -775,28 +776,41 @@ async function lookupRDW(){
   try{
    const fuelUrl='https://opendata.rdw.nl/resource/8ys7-d773.json?kenteken='+encodeURIComponent(plate)+'&$limit=10';
    const fuelResult=await fetchRdwJsonWithFallback(fuelUrl);
-   {
-    const fuelRows=fuelResult.data;
-    if(requestId!==rdwLookupSequence)return;
-    if(fuelRows.length){
-     const f=fuelRows[0];
-     setIf('fuel',pick(f,'brandstof_omschrijving'));setIf('power',pick(f,'nettomaximumvermogen'));
-     const electricPower=pick(f,'netto_max_vermogen_elektrisch','netto_maximumvermogen_elektrisch');
-     setIf('electricPower',electricPower);setIf('epower',electricPower);
-     // RDW-veldbenamingen kunnen per datasetversie verschillen. Vul alleen
-     // waarden die de bron daadwerkelijk teruggeeft; verzin nooit accudata.
-     const rdwWltpRange=pick(f,'actieradius_elektrisch_wltp','elektrische_actieradius_wltp','wltp_actieradius','actieradius_elektrisch');
-     setIf('range',rdwWltpRange);
-     const rdwWhKm=pick(f,'elektrisch_verbruik_wltp','elektrisch_verbruik','elektrisch_verbruik_gecombineerd_wltp','elektrisch_verbruik_wltp_wh_km');
-     if(rdwWhKm&&$('evConsumption')&&!v('evConsumption'))$('evConsumption').value=(Number(String(rdwWhKm).replace(',','.'))/10).toFixed(1);
-     setIf('fuelCombined',pick(f,'brandstofverbruik_gecombineerd'));
-     setIf('fuelCity',pick(f,'brandstofverbruik_stad'));setIf('fuelOutside',pick(f,'brandstofverbruik_buiten'));
-     setIf('co2',pick(f,'co2_uitstoot_gecombineerd','emissie_co2_gecombineerd_wltp'));
-     setIf('co2Weighted',pick(f,'co2_uitstoot_gewogen'));setIf('emission',pick(f,'emissiecode_omschrijving'));
-     setIf('emissionCode',pick(f,'milieuklasse_eg_goedkeuring_licht','milieuklasse_eg_goedkeuring_zwaar'));
-     setIf('hybridClass',pick(f,'klasse_hybride_elektrisch_voertuig'));
-     fuelNote='Brandstof- en emissiedata opgehaald';
-    }
+   const fuelRows=fuelResult.data;
+   if(requestId!==rdwLookupSequence)return;
+   if(fuelRows.length){
+    const pickFuel=(obj,...keys)=>{for(const k of keys)if(obj&&obj[k]!==undefined&&obj[k]!==null&&obj[k]!=='')return obj[k];return ''};
+    const fuels=fuelRows.map(f=>String(pickFuel(f,'brandstof_omschrijving')||'').trim()).filter(Boolean);
+    const hybridClasses=fuelRows.map(f=>String(pickFuel(f,'klasse_hybride_elektrisch_voertuig')||'').trim()).filter(Boolean);
+    const hybridClass=hybridClasses.find(Boolean)||'';
+    const isPhev=/^OVC-HEV$/i.test(hybridClass);
+    const isFuelCell=/FCHV/i.test(hybridClass);
+    const isElectric=fuels.some(x=>/elektriciteit|electric/i.test(x));
+    const driveType=isPhev?'PHEV – plug-inhybride':(isFuelCell?'Brandstofcel-elektrisch':(isElectric?'BEV – volledig elektrisch':''));
+    const primary=fuelRows.find(f=>/elektriciteit|electric/i.test(String(pickFuel(f,'brandstof_omschrijving'))))||fuelRows[0];
+    const combustion=fuelRows.find(f=>!/elektriciteit|electric/i.test(String(pickFuel(f,'brandstof_omschrijving'))))||fuelRows[0];
+    if(driveType)setIf('evDriveType',driveType);
+    setIf('fuel',fuels.join(' + '));
+    // RDW publishes separate fuel rows. Use electric power from the electric row,
+    // combustion power/consumption from the corresponding fuel row.
+    setIf('power',pickFuel(combustion,'nettomaximumvermogen'));
+    const electricPower=pickFuel(primary,'netto_max_vermogen_elektrisch','netto_maximumvermogen_elektrisch');
+    setIf('electricPower',electricPower);setIf('epower',electricPower);
+    const rdwWltpRange=isPhev
+      ?pickFuel(primary,'actie_radius_extern_opladen_wltp','actieradius_extern_opladen_wltp','actieradius_elektrisch_wltp')
+      :pickFuel(primary,'actieradius_elektrisch_wltp','elektrische_actieradius_wltp','wltp_actieradius','actieradius_elektrisch');
+    setIf('range',rdwWltpRange);
+    const rdwWhKm=isPhev
+      ?pickFuel(primary,'elektrisch_verbruik_extern_opladen_wltp','elektrisch_verbruik_wltp')
+      :pickFuel(primary,'elektriciteitsverbruik_volledig_elektrisch','elektrisch_verbruik_wltp','elektrisch_verbruik');
+    if(rdwWhKm&&$('evConsumption')&&!v('evConsumption'))$('evConsumption').value=(Number(String(rdwWhKm).replace(',','.'))/10).toFixed(1);
+    setIf('fuelCombined',pickFuel(combustion,'brandstofverbruik_gecombineerd'));
+    setIf('fuelCity',pickFuel(combustion,'brandstofverbruik_stad'));setIf('fuelOutside',pickFuel(combustion,'brandstofverbruik_buiten'));
+    setIf('co2',pickFuel(combustion,'emissie_co2_gecombineerd_wltp','co2_uitstoot_gecombineerd'));
+    setIf('co2Weighted',pickFuel(combustion,'co2_uitstoot_gewogen','elektriciteitsverbruik_gewogen_gecombineerd'));setIf('emission',pickFuel(combustion,'emissiecode_omschrijving'));
+    setIf('emissionCode',pickFuel(combustion,'milieuklasse_eg_goedkeuring_licht','milieuklasse_eg_goedkeuring_zwaar'));
+    setIf('hybridClass',hybridClass);
+    fuelNote='RDW-brandstofgegevens opgehaald'+(driveType?' – '+driveType:'');
    }
   }catch(fuelError){fuelNote='Brandstofdataset niet bereikbaar'}
   if(requestId!==rdwLookupSequence)return;
@@ -805,7 +819,7 @@ async function lookupRDW(){
   syncMarketProfile();
   autoFillEvFromVehicle('RDW Open Data');
   lookupEvSpecsFromDataset();
-  $('status').textContent='RDW-gegevens opgehaald. '+fuelNote+'. Voor elektrische voertuigen worden aanvullende fabrieks-/modelspecificaties nu automatisch gezocht op basis van het kentekenprofiel. Batterijgezondheid blijft een afzonderlijke meting.';
+  $('status').textContent='RDW-gegevens opgehaald. '+fuelNote+'. Batterijcapaciteit en laadvermogen worden alleen aangevuld uit een passende technische bron; batterijgezondheid vereist een echte meting.';
   await updateVehiclePhoto();if(requestId!==rdwLookupSequence)return;saveLastVehicle();await lookupRecalls();
  }catch(e){
   if(requestId!==rdwLookupSequence)return;
@@ -2557,10 +2571,18 @@ function evFirstNumber(...values){for(const x of values){if(x===undefined||x===n
 async function lookupEvSpecsFromDataset(){
  const status=$('evSpecLookupStatus');if(!status)return;
  const make=v('make'),model=v('model'),year=Number(String(v('first')||'').slice(0,4)),fuel=evNorm(v('fuel'));
+ const hybridClass=String(v('hybridClass')||'').toUpperCase();
+ const isPhev=hybridClass==='OVC-HEV'||/^PHEV/i.test(v('evDriveType'));
+ const isBev=!isPhev&&(/elektr|electric|battery|accu/.test(fuel)||/^BEV/i.test(v('evDriveType')));
  const rdwVariant=evNorm(v('vehicleType')),rdwRange=evFirstNumber(v('range')),rdwPower=evFirstNumber(v('epower'));
  if(!make||!model||!year){status.textContent='EV-specificaties niet gezocht: RDW heeft onvoldoende merk-, model- of bouwjaargegevens geleverd.';return;}
- if(!/(elektr|electric|battery|accu|plug.?in|phev)/.test(fuel)){status.textContent='RDW-profiel duidt niet op een EV of plug-inhybride. Geen EV-specificaties ingevuld.';return;}
- status.textContent='EV-specificaties worden gezocht op basis van het RDW-kentekenprofiel…';
+ if(!isBev&&!isPhev){status.textContent='RDW-profiel bevestigt geen BEV of plug-inhybride. Er worden geen EV-specificaties ingevuld.';return;}
+ if(isPhev){
+  const rdwRangeText=rdwRange?' RDW-elektrische actieradius: '+rdwRange+' km.':'';
+  status.innerHTML='<b>PHEV herkend via RDW</b><br>'+escapeMarketHtml(make)+' '+escapeMarketHtml(model)+' ('+year+').'+rdwRangeText+'<br><small>Brandstof- en hybrideklassegegevens zijn kentekenspecifiek opgehaald. Accucapaciteit en AC/DC-laadvermogen worden niet uit een BEV-model afgeleid; vul deze alleen aan met een passende PHEV-specificatiebron. De SoH vereist een echte meting.</small>';
+  return;
+ }
+ status.textContent='BEV herkend via RDW. Passende elektrische modelspecificaties worden gezocht…';
  try{
   const rows=await loadOpenEvDataset(),m=evNorm(make),mo=evNorm(model);
   const candidates=rows.map(r=>{
