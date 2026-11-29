@@ -214,7 +214,7 @@ textarea{min-height:75px}
    <button type="button" onclick="searchEnergyByText()">Zoek locatie</button>
   </div>
   <div class="result" style="margin:10px 0;padding:12px">
-   <b>Tankstations &amp; laadpunten in de buurt</b>
+   <b>Zoek tankstations &amp; laadpunten in de buurt</b>
    <small class="hint">GPS wordt automatisch opgevraagd wanneer je dit tabblad opent. Je browser vraagt hiervoor toestemming. Je kunt ook handmatig zoeken.</small>
   </div>
   <div id="energyMap" style="display:none;width:100%;height:320px;border-radius:12px;overflow:hidden;margin:10px 0" aria-label="Kaart met laadpunten"></div>
@@ -949,6 +949,7 @@ let energyPoint=null;
 let energyGpsAttempted=false;
 async function fetchOverpass(query){
  const endpoints=[
+  'https://ovp.dresel.systems/api/interpreter',
   'https://overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
   'https://overpass.private.coffee/api/interpreter'
@@ -957,7 +958,7 @@ async function fetchOverpass(query){
  for(const endpoint of endpoints){
   try{
    const controller=new AbortController();
-   const timer=setTimeout(()=>controller.abort(),22000);
+   const timer=setTimeout(()=>controller.abort(),45000);
    const response=await fetch(endpoint+'?data='+encodeURIComponent(query),{signal:controller.signal,headers:{'Accept':'application/json'}});
    clearTimeout(timer);
    if(!response.ok)throw new Error('HTTP '+response.status);
@@ -1188,65 +1189,29 @@ async function getOsmChargingStations(){
  }).filter(x=>x&&x.distance<=10).sort((a,b)=>a.distance-b.distance);
 }
 async function searchEnergyNearby(){
- clearEnergyResults('Nieuwe locaties en prijzen worden opgehaald…');
- if(!energyPoint){$('energyStatus').textContent='Kies eerst GPS of zoek een plaats/postcode.';return}
+ clearEnergyResults('Nieuwe locaties worden opgehaald…');
+ if(!energyPoint){$('energyStatus').textContent='Geef toestemming voor GPS of zoek handmatig op plaats of postcode.';return}
  updateEnergyVehicleHint();
- $('energyStatus').textContent='Laadpunten binnen 10 km worden uit meerdere bronnen gecombineerd…';
  const fuel=(v('fuel')||'').toLowerCase(),isElectric=fuel.includes('elektr')||fuel.includes('electric');
+ $('energyStatus').textContent=(isElectric?'Laadpunten':'Tankstations')+' binnen 10 km worden gezocht…';
  try{
-  let items=[],sources=[],errors=[];
-  if(isElectric){
-   // Alle bronnen worden altijd geprobeerd. Een bron met resultaten mag de andere
-   // bronnen niet blokkeren: juist lokale laadpunten kunnen in één dataset ontbreken.
-   const results=await Promise.allSettled([
-    getNdwChargingStations(1000),
-    searchGoogleChargingStations(),
-    getOsmChargingStations()
-   ]);
-   const names=['NDW DOT-NL','Google Maps','OpenStreetMap'];
-   results.forEach((result,index)=>{
-    if(result.status==='fulfilled'){
-     if(result.value.length){sources.push(names[index]);items.push(...result.value.map(x=>({...x,source:x.source||names[index]})));}
-    }else errors.push(names[index]+': '+(result.reason?.message||'niet beschikbaar'));
-   });
-   // Dedupeer binnen circa 100 meter, behoud de rijkste record (adres, vermogen, prijs).
-   items.sort((a,b)=>{
-    const score=x=>(x.address?3:0)+(x.operator?2:0)+(x.power?2:0)+(x.price?2:0)+(x.connectors?1:0);
-    return score(b)-score(a)||a.distance-b.distance;
-   });
-   const unique=[];
-   for(const item of items){
-    const duplicate=unique.find(x=>haversineKm({lat:x.lat,lon:x.lon},{lat:item.lat,lon:item.lon})<0.10);
-    if(!duplicate)unique.push(item);
-    else{
-     if(!duplicate.address&&item.address)duplicate.address=item.address;
-     if(!duplicate.operator&&item.operator)duplicate.operator=item.operator;
-     if(!duplicate.power&&item.power)duplicate.power=item.power;
-     if(!duplicate.price&&item.price)duplicate.price=item.price;
-     if(!duplicate.connectors&&item.connectors)duplicate.connectors=item.connectors;
-     duplicate.source=(duplicate.source||'')+' + '+(item.source||'');
-    }
-   }
-   items=unique.sort((a,b)=>a.distance-b.distance).slice(0,100);
-   if(!items.length)throw Error('Geen laadpunten gevonden binnen 10 km. '+errors.join(' · '));
-  }else{
-   items=await getOsmFuelStations();sources.push('OpenStreetMap');
-  }
-  if(!items.length){$('energyStatus').textContent='Geen passende locaties gevonden binnen 10 km. Probeer een andere locatie.';return}
-  const sourceLabel=sources.join(' + ')||'Openbare gegevens';
-  $('energyStatus').textContent=items.length+' laadpunten gevonden binnen 10 km · bronnen: '+sourceLabel+'. Dichtstbijzijnde staan bovenaan.'+(errors.length?' Niet beschikbaar: '+errors.join(' · '):'');
+  let items=isElectric?await getOsmChargingStations():await getOsmFuelStations();
+  if(!items.length)throw new Error('Geen '+(isElectric?'laadpunten':'tankstations')+' gevonden binnen 10 km in OpenStreetMap.');
+  $('energyStatus').textContent=items.length+' '+(isElectric?'laadpunten':'tankstations')+' gevonden binnen 10 km via OpenStreetMap. Dichtstbijzijnde staan bovenaan.';
   const mapSearchUrl='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent((isElectric?'laadstations':'tankstations')+' near '+energyPoint.lat+','+energyPoint.lon);
   $('energyResults').innerHTML='<div style="margin-bottom:6px"><a class="button secondary" href="'+mapSearchUrl+'" target="_blank" rel="noopener">Bekijk alle '+(isElectric?'laadstations':'tankstations')+' in Google Maps</a></div>'+items.map(x=>{
    const tags=x.tags||{};
    const address=x.address||[tags['addr:street'],tags['addr:housenumber'],tags['addr:postcode'],tags['addr:city']].filter(Boolean).join(', ')||'Adres niet beschikbaar';
-   const price=x.price?formatEnergyPrice(x.price):'Tarief niet bekend';
+   const detail=isElectric?['vermogen '+(x.power||'niet vermeld'),x.operator].filter(Boolean).join(' · '):[tags.brand||tags.operator,tags.opening_hours].filter(Boolean).join(' · ');
    const distance=Number(x.distance).toFixed(2).replace('.',',')+' km';
-   const maps=x.googleMapsURI||('https://www.google.com/maps/search/?api=1&query='+x.lat+','+x.lon);
-   return '<div class="energy-card charging-card"><b>'+esc(x.name||'Laadpunt')+'</b><div>'+esc(address)+'</div><div>'+esc(x.operator||'')+(x.power?' · '+esc(String(x.power)):'')+'</div><div><b>'+distance+'</b> · '+esc(x.source||'Openbare bron')+'</div><div class="charging-card-price">'+esc(price)+'</div><div class="energy-links"><a href="'+maps+'" target="_blank" rel="noopener">Route / kaart</a></div></div>';
+   const maps='https://www.google.com/maps/dir/?api=1&destination='+x.lat+','+x.lon+'&travelmode=driving';
+   return '<div class="energy-card charging-card"><b>'+esc(x.name|| (isElectric?'Openbaar laadpunt':'Tankstation'))+'</b><div>'+esc(address)+'</div><div>'+esc(detail)+'</div><div><b>'+distance+'</b> · OpenStreetMap</div><div class="energy-links"><a href="'+maps+'" target="_blank" rel="noopener">Route / kaart</a></div></div>';
   }).join('');
-  if(isElectric)getChargingPriceSummary();
+  if(isElectric&&typeof getChargingPriceSummary==='function')getChargingPriceSummary();
  }catch(e){
-  $('energyStatus').textContent='Laadpunten zoeken is niet gelukt: '+e.message;
+  const searchUrl='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent((isElectric?'laadstations':'tankstations')+' near '+energyPoint.lat+','+energyPoint.lon);
+  $('energyStatus').innerHTML=esc('OpenStreetMap kon de lijst niet laden: '+e.message+' Je kunt de locaties wel rechtstreeks in Google Maps bekijken.');
+  $('energyResults').innerHTML='<a class="button secondary" href="'+searchUrl+'" target="_blank" rel="noopener">Open '+(isElectric?'laadstations':'tankstations')+' in Google Maps</a>';
  }
 }
 function calcBpm(){return calcBpmFromImport()}
