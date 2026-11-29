@@ -96,39 +96,9 @@ textarea{min-height:75px}
  <div id="vehicleHistoryList"></div>
 </section>
 
-<section class="panel" id="energyPanel" style="margin:0 0 14px;padding:16px">
- <div class="cardhead">⛽ Tankstations &amp; laadpunten</div>
- <div class="cardbody">
-  <p class="hint">Zoek in de buurt van je huidige GPS-locatie of vul zelf een plaats of postcode in. Het voertuigtype en de brandstof worden uit de voertuiggegevens afgeleid.</p>
-  <div class="lookupgroup" style="grid-template-columns:1fr auto;gap:8px">
-   <div><label for="energyLocation">Plaats of postcode</label><input id="energyLocation" placeholder="Postcode 1234AB of plaats" autocomplete="postal-code" maxlength="30"/></div>
-   <button type="button" onclick="searchEnergyByText()">Zoek locatie</button>
-  </div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
-   <button type="button" onclick="useMyLocation()">◎ Gebruik mijn GPS-locatie</button>
-   <button type="button" class="secondary" onclick="searchEnergyNearby()">Zoek tankstations / laadpunten</button>
-  </div>
-  <div class="result" style="margin:10px 0;padding:12px">
-   <b>Google Maps-laadpunten</b>
-   <small class="hint">Google Maps wordt automatisch geladen voor alle bezoekers. Locatietoestemming is alleen nodig voor zoeken via GPS.</small>
-  </div>
-  <div id="energyMap" style="display:none;width:100%;height:320px;border-radius:12px;overflow:hidden;margin:10px 0" aria-label="Kaart met laadpunten"></div>
-  <div id="energyVehicleHint" class="hint">Voer eerst een kenteken of VIN in om brandstof en voertuigtype te herkennen.</div>
-  <div id="energyStatus" class="status" aria-live="polite">Locatie nog niet ingesteld.</div>
-  <div id="energyResults" style="display:grid;gap:8px;margin-top:10px"></div>
-  <div id="chargingPriceSummary" class="result" style="margin-top:12px;display:none"></div>
-  <div id="fuelPriceSummary" class="result" style="margin-top:12px;display:none"></div>
-<div class="vva-ad-slot" id="vvaAdEnergy">
- <div class="ad-label">Advertentie <span class="ad-tag">Laadpassen &amp; laden</span></div>
- <div class="ad-title">Vergelijk laadpassen en laadoplossingen</div>
- <p>Hier kan een aanbieder van laadpassen, laadpalen of energiecontracten een betaald partneraanbod tonen.</p>
-</div>
 
-  <p class="hint">Gratis prijsinformatie: laadpaalprijzen via Paalprijs op basis van openbare NDW-gegevens; brandstofprijzen via CBS/Travelcard. CBS publiceert een landelijk gewogen gemiddelde per dag (wekelijks bijgewerkt), geen actuele prijs per afzonderlijk tankstation. Bij laadpunten tonen we de laagste aanbieder-mediaan in de plaats als indicatie; dit is niet het gegarandeerde tarief van die specifieke paal. Tarieven kunnen afwijken van je laadpas of pomp.</p>
- </div>
-</section>
 <nav class="tabs">
-<button class="tab active" onclick="showTab('vehicle',this)">🚘 Voertuig</button><button class="tab" onclick="showTab('evcheck',this)">⚡ EV Check</button><button class="tab" onclick="openImport(this)">▤ Import &amp; BPM 🔒</button><button class="tab" onclick="showTab('valuation',this)">€ Dagwaarde</button><button class="tab" onclick="showTab('dossier',this)">▱ Dossierbeheer</button>
+<button class="tab active" onclick="showTab('vehicle',this)">🚘 Voertuig</button><button class="tab" onclick="showTab('energy',this)">⛽ Tankstations &amp; laadpunten</button><button class="tab" onclick="showTab('evcheck',this)">⚡ EV Check</button><button class="tab" onclick="showTab('dossier',this)">▱ Dossierbeheer</button>
 </nav>
 <section class="tabpane active" id="vehicle">
 <div id="vehiclePhotoPanel" class="panel" style="margin-bottom:14px;display:none">
@@ -187,7 +157,45 @@ textarea{min-height:75px}
 </div></div>
 <div class="panel card"><div class="cardhead">↗ Marktinformatie (zoek in marktplaatsen)</div><div class="cardbody"><div class="marketlinks">
 <a class="btn secondary" href="#" onclick="market('autoscout24.nl');return false">AutoScout24 ↗</a><a class="btn secondary" href="#" onclick="market('marktplaats.nl');return false">Marktplaats ↗</a><a class="btn secondary" href="#" onclick="market('mobile.de');return false">mobile.de ↗</a>
-</div><p class="hint">Zoeklinks openen vergelijkbare advertenties. Advertentiegegevens worden niet automatisch ingelezen.</p></div></div>
+</div><p class="hint">Zoeklinks openen vergelijkbare advertenties. Advertentiegegevens worden niet automatisch ingelezen.</p>
+<div class="panel card" id="photoMarketPanel">
+ <div class="cardhead">📸 Foto naar complete marktvergelijking</div>
+ <div class="cardbody">
+  <p class="hint">Upload een foto van de auto als visuele referentie. VVA gebruikt de voertuiggegevens uit RDW en je aanvullingen om vergelijkbare occasions te zoeken. Advertentieprijzen worden pas meegenomen nadat je ze hebt gecontroleerd en vastgelegd.</p>
+  <div class="formgrid">
+   <div style="grid-column:1/-1">
+    <label for="marketPhotoInput">Autofoto</label>
+    <input id="marketPhotoInput" type="file" accept="image/*" capture="environment" onchange="previewMarketPhoto(this)"/>
+    <img id="marketPhotoPreview" alt="Geselecteerde autofoto" style="display:none;max-width:100%;max-height:230px;object-fit:contain;border-radius:10px;margin-top:8px"/>
+   </div>
+   <div><label for="marketMileage">Kilometerstand (km)</label><input id="marketMileage" type="number" min="0" placeholder="Overgenomen uit voertuiggegevens"/></div>
+   <div><label for="marketRadius">Zoekgebied</label><select id="marketRadius"><option value="nl">Nederland</option><option value="de">Nederland + Duitsland</option><option value="eu">Nederland + Duitsland + België</option></select></div>
+   <div><label for="marketYearFrom">Bouwjaar vanaf</label><input id="marketYearFrom" type="number" min="1950" placeholder="Bijv. 2020"/></div>
+   <div><label for="marketYearTo">Bouwjaar t/m</label><input id="marketYearTo" type="number" min="1950" placeholder="Bijv. 2024"/></div>
+  </div>
+  <div class="actions">
+   <button type="button" onclick="preparePhotoMarketSearch()">🔎 Maak vergelijkbare zoekopdrachten</button>
+   <button type="button" class="secondary" onclick="clearMarketPhoto()">Foto wissen</button>
+  </div>
+  <div id="photoMarketSearchLinks" class="marketlinks" style="margin-top:10px"></div>
+  <div class="result" id="photoMarketProfile" style="margin-top:10px">Vul eerst een kenteken in en haal de RDW-gegevens op. Controleer merk, model, uitvoering en kilometerstand.</div>
+  <div class="divider" style="margin:14px 0;border-top:1px solid var(--line)"></div>
+  <b>Vergelijkingsadvertenties vastleggen</b>
+  <p class="hint">Open een zoekopdracht, controleer de advertentie en vul de gegevens hieronder handmatig in. VVA rekent daarna het prijsbeeld uit. Er worden geen advertenties automatisch uit websites overgenomen.</p>
+  <div class="formgrid">
+   <div><label for="marketAdPlatform">Platform</label><select id="marketAdPlatform"><option>AutoScout24</option><option>Marktplaats</option><option>mobile.de</option><option>Overig</option></select></div>
+   <div><label for="marketAdPrice">Vraagprijs (€)</label><input id="marketAdPrice" type="number" min="0" step="1" placeholder="Bijv. 24950"/></div>
+   <div><label for="marketAdYear">Bouwjaar</label><input id="marketAdYear" type="number" min="1950" placeholder="2022"/></div>
+   <div><label for="marketAdKm">Kilometerstand</label><input id="marketAdKm" type="number" min="0" placeholder="45000"/></div>
+   <div style="grid-column:1/-1"><label for="marketAdUrl">Advertentielink</label><input id="marketAdUrl" type="url" placeholder="https://..."/></div>
+   <div style="grid-column:1/-1"><label for="marketAdNotes">Uitvoering / opmerkingen</label><input id="marketAdNotes" placeholder="Uitvoering, brandstof, opties, staat..."/></div>
+  </div>
+  <div class="actions"><button type="button" onclick="addMarketAd()">+ Advertentie toevoegen</button><button type="button" class="secondary" onclick="clearMarketAds()">Vergelijking leegmaken</button></div>
+  <div id="marketComparisonResults" style="margin-top:12px"></div>
+  <p class="hint">Indicatie op basis van door jou gecontroleerde advertenties. Vraagprijzen zijn geen gerealiseerde verkoopprijzen. Vergelijk alleen voertuigen met voldoende overeenkomende uitvoering, bouwjaar, kilometerstand en staat.</p>
+ </div>
+</div>
+</div></div>
 
 <div class="vva-ad-slot" id="vvaAdVehicle">
  <div class="ad-label">Advertentie <span class="ad-tag">Autoverkoop &amp; inkoop</span></div>
@@ -196,6 +204,34 @@ textarea{min-height:75px}
 </div>
 </div>
 </div></section>
+<section class="tabpane" id="energy"><section class="panel" id="energyPanel" style="margin:0 0 14px;padding:16px">
+ <div class="cardhead">⛽ Tankstations &amp; laadpunten</div>
+ <div class="cardbody">
+  <p class="hint">Zoek zonder GPS op basis van een plaatsnaam of postcode. Het voertuigtype en de brandstof worden uit de voertuiggegevens afgeleid.</p>
+  <div class="lookupgroup" style="grid-template-columns:1fr auto;gap:8px">
+   <div><label for="energyLocation">Plaats of postcode</label><input id="energyLocation" placeholder="Postcode 1234AB of plaats" autocomplete="postal-code" maxlength="30"/></div>
+   <button type="button" onclick="searchEnergyByText()">Zoek locatie</button>
+  </div>
+  <div class="result" style="margin:10px 0;padding:12px">
+   <b>Google Maps-laadpunten</b>
+   <small class="hint">Zoekresultaten worden bepaald op basis van de door jou ingevoerde plaats of postcode. GPS is niet nodig.</small>
+  </div>
+  <div id="energyMap" style="display:none;width:100%;height:320px;border-radius:12px;overflow:hidden;margin:10px 0" aria-label="Kaart met laadpunten"></div>
+  <div id="energyVehicleHint" class="hint">Voer eerst een kenteken of VIN in om brandstof en voertuigtype te herkennen.</div>
+  <div id="energyStatus" class="status" aria-live="polite">Vul hierboven een plaats of postcode in om te zoeken.</div>
+  <div id="energyResults" style="display:grid;gap:8px;margin-top:10px"></div>
+  <div id="chargingPriceSummary" class="result" style="margin-top:12px;display:none"></div>
+  <div id="fuelPriceSummary" class="result" style="margin-top:12px;display:none"></div>
+<div class="vva-ad-slot" id="vvaAdEnergy">
+ <div class="ad-label">Advertentie <span class="ad-tag">Laadpassen &amp; laden</span></div>
+ <div class="ad-title">Vergelijk laadpassen en laadoplossingen</div>
+ <p>Hier kan een aanbieder van laadpassen, laadpalen of energiecontracten een betaald partneraanbod tonen.</p>
+</div>
+
+  <p class="hint">Gratis prijsinformatie: laadpaalprijzen via Paalprijs op basis van openbare NDW-gegevens; brandstofprijzen via CBS/Travelcard. CBS publiceert een landelijk gewogen gemiddelde per dag (wekelijks bijgewerkt), geen actuele prijs per afzonderlijk tankstation. Bij laadpunten tonen we de laagste aanbieder-mediaan in de plaats als indicatie; dit is niet het gegarandeerde tarief van die specifieke paal. Tarieven kunnen afwijken van je laadpas of pomp.</p>
+ </div>
+</section></section>
+
 <section class="tabpane" id="import">
 <div class="vva-ad-slot" id="vvaAdImport">
  <div class="ad-label">Advertentie <span class="ad-tag">Auto-import &amp; BPM</span></div>
@@ -1185,6 +1221,51 @@ async function searchEnergyNearby(){
 function calcBpm(){return calcBpmFromImport()}
 function calcBpmFromImport(){const gross=n('grossBpm'),dep=n('depreciation');if(!v('grossBpm')||!v('depreciation')){alert('Vul bruto BPM en afschrijving in.');return}if(dep>100){alert('Afschrijving kan niet hoger zijn dan 100%.');return}const net=gross*(1-dep/100);$('netBpm').value=money(net);$('bpmDetail').innerHTML='<b>Resterende BPM: '+money(net)+'</b><br>Bruto BPM: '+money(gross)+'<br>Afschrijving ('+dep+'%): '+money(gross-net)+'<br>Methode: '+v('bpmMethod')+'<br><small>Indicatieve berekening; controleer tarief en methode.</small>';}
 function calcImport(){const price=n('importPrice'),freight=n('freight'),rate=n('importDuty'),vatRate=n('vatRate')/100,origin=v('importOrigin');if(!price){alert('Vul aankoopprijs in.');return}const base=price+freight,duty=origin==='non-eu'?base*rate/100:0,vat=origin==='non-eu'?(base+duty+n('otherCosts'))*vatRate:0,total=price+freight+duty+vat+n('otherCosts')+n('inland')+n('rdwCosts');$('importResult').innerHTML='Aankoopprijs: '+money(price)+'<br>Transport tot EU-grens: '+money(freight)+'<br>Indicatief invoerrecht: '+money(duty)+'<br>Indicatieve btw: '+money(vat)+'<br>Overige kosten: '+money(n('otherCosts')+n('inland')+n('rdwCosts'))+'<hr><span class="total">Totaal vóór BPM: '+money(total)+'</span><small>Vereenvoudigde indicatie; controleer de wettelijke douane- en btw-grondslag.</small>'}
+
+// Foto-naar-marktvergelijking: foto blijft lokaal op het apparaat; advertenties worden bewust handmatig gecontroleerd.
+let marketAds=[];
+function previewMarketPhoto(input){
+ const file=input&&input.files&&input.files[0];if(!file)return;
+ if(!file.type.startsWith('image/')){alert('Kies een afbeeldingsbestand.');input.value='';return}
+ const img=$('marketPhotoPreview');img.src=URL.createObjectURL(file);img.style.display='block';
+ $('photoMarketProfile').textContent='Foto geladen. De afbeelding blijft in deze browsersessie op je apparaat. Voor voertuigidentificatie gebruikt VVA de RDW-gegevens; controleer dat deze bij de foto horen.';
+}
+function clearMarketPhoto(){const i=$('marketPhotoInput');if(i)i.value='';const p=$('marketPhotoPreview');if(p){if(p.src.startsWith('blob:'))URL.revokeObjectURL(p.src);p.removeAttribute('src');p.style.display='none';}}
+function preparePhotoMarketSearch(){
+ const make=v('make'),model=v('model'),year=(v('first')||'').slice(0,4),km=v('marketMileage')||v('km');
+ if(!make||!model){alert('Haal eerst voertuiggegevens op via RDW of vul merk en model in.');return}
+ if(!$('marketMileage').value&&km)$('marketMileage').value=km;
+ const q=[make,model,year, v('fuel'), 'occasion'].filter(Boolean).join(' ');
+ const radius=v('marketRadius'),y1=v('marketYearFrom'),y2=v('marketYearTo');
+ const terms=[q,km?km+' km':'',y1?'vanaf '+y1:'',y2?'tot '+y2:''].filter(Boolean).join(' ');
+ const urls=[
+  ['AutoScout24','https://www.google.com/search?q='+encodeURIComponent(terms+' site:autoscout24.nl')],
+  ['Marktplaats','https://www.google.com/search?q='+encodeURIComponent(terms+' site:marktplaats.nl')],
+  ['mobile.de','https://www.google.com/search?q='+encodeURIComponent(terms+' site:mobile.de')],
+ ];
+ if(radius!=='nl')urls.push(['Duitsland / België','https://www.google.com/search?q='+encodeURIComponent(terms+' gebrauchtwagen OR tweedehands auto')]);
+ $('photoMarketSearchLinks').innerHTML=urls.map(([name,url])=>'<a class="btn secondary" target="_blank" rel="noopener" href="'+url+'">'+name+' ↗</a>').join('');
+ $('photoMarketProfile').textContent='Zoekprofiel: '+[make,model,year, v('fuel'),km?Number(km).toLocaleString('nl-NL')+' km':''].filter(Boolean).join(' · ')+'. Controleer bij iedere advertentie of uitvoering en voertuigstaat overeenkomen.';
+}
+function addMarketAd(){
+ const price=Number(v('marketAdPrice')),year=Number(v('marketAdYear')),km=Number(v('marketAdKm')),url=v('marketAdUrl').trim();
+ if(!(price>0)){alert('Vul een geldige vraagprijs in.');return}
+ if(url&&!/^https?:\/\//i.test(url)){alert('Gebruik een volledige advertentielink die begint met https:// of http://.');return}
+ marketAds.push({platform:v('marketAdPlatform'),price,year:year||null,km:km||null,url,notes:v('marketAdNotes')});
+ ['marketAdPrice','marketAdYear','marketAdKm','marketAdUrl','marketAdNotes'].forEach(id=>$(id).value='');renderMarketAds();
+}
+function clearMarketAds(){if(!confirm('Alle vastgelegde vergelijkingsadvertenties wissen?'))return;marketAds=[];renderMarketAds();}
+function renderMarketAds(){
+ const el=$('marketComparisonResults');if(!el)return;
+ if(!marketAds.length){el.innerHTML='<p class="hint">Nog geen advertenties vastgelegd.</p>';return}
+ const prices=marketAds.map(a=>a.price).sort((a,b)=>a-b),avg=prices.reduce((a,b)=>a+b,0)/prices.length;
+ const money=n=>n.toLocaleString('nl-NL',{style:'currency',currency:'EUR',maximumFractionDigits:0});
+ el.innerHTML='<div class="result"><b>'+marketAds.length+' advertenties</b><br>Laagste: '+money(prices[0])+' · Gemiddelde: '+money(avg)+' · Hoogste: '+money(prices[prices.length-1])+'</div>'+
+ '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;margin-top:8px"><thead><tr><th>Platform</th><th>Prijs</th><th>Bouwjaar</th><th>Km</th><th>Advertentie</th><th></th></tr></thead><tbody>'+marketAds.map((a,i)=>'<tr><td>'+escapeMarketHtml(a.platform)+'</td><td>'+money(a.price)+'</td><td>'+(a.year||'–')+'</td><td>'+(a.km?a.km.toLocaleString('nl-NL'):'–')+'</td><td>'+(a.url?'<a target="_blank" rel="noopener" href="'+a.url+'">Open ↗</a>':'–')+'</td><td><button class="secondary" type="button" onclick="removeMarketAd('+i+')">×</button></td></tr>').join('')+'</tbody></table></div>';
+}
+function removeMarketAd(i){marketAds.splice(i,1);renderMarketAds();}
+function escapeMarketHtml(x){return String(x||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
 function market(site){const q=[v('make'),v('model'),(v('first')||'').slice(0,4),'occasion'].filter(Boolean).join(' ');if(!q){alert('Vul eerst merk en model in of haal RDW-gegevens op.');return}window.open('https://www.google.com/search?q='+encodeURIComponent(q+' site:'+site),'_blank','noopener')}
 function autoFillEvFromVehicle(source='RDW Open Data'){
  // Vul EV-velden automatisch, maar overschrijf nooit eerder handmatig ingevoerde waarden.
@@ -1261,9 +1342,8 @@ renderDossiers();
 renderLastVehicle();
 renderVehicleHistory();
 try{const savedLocation=localStorage.getItem('vva_energy_location');if(savedLocation)$('energyLocation').value=savedLocation;}catch(e){}
-try{if(getGoogleMapsKey())$('energyStatus').textContent='Google Maps-sleutel is op dit apparaat ingesteld. Kies GPS of zoek een plaats en laad de locaties.';}catch(e){}
-// Vraag automatisch GPS-toestemming zodra de site opent. De browser vraagt toestemming; zonder akkoord blijft handmatige invoer beschikbaar.
-window.addEventListener('load',()=>{setTimeout(()=>{if(!energyPoint&&navigator.geolocation)useMyLocation();},700)});
+try{if(getGoogleMapsKey())$('energyStatus').textContent='Google Maps-sleutel is op dit apparaat ingesteld. Zoek een plaats of postcode en laad de locaties.';}catch(e){}
+// Locatie wordt uitsluitend handmatig via plaats of postcode opgezocht; geen GPS-aanvraag.
 </script>
 <script>
 document.addEventListener('DOMContentLoaded',function(){
