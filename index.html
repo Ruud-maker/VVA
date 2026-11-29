@@ -1347,14 +1347,21 @@ function removeMarketAd(i){marketAds.splice(i,1);renderMarketAds();}
 function escapeMarketHtml(x){return String(x||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 
 function market(site){const q=[v('make'),v('model'),(v('first')||'').slice(0,4),'occasion'].filter(Boolean).join(' ');if(!q){alert('Vul eerst merk en model in of haal RDW-gegevens op.');return}window.open('https://www.google.com/search?q='+encodeURIComponent(q+' site:'+site),'_blank','noopener')}
-const OPEN_EV_RELEASE_API='https://api.github.com/repos/open-ev-data/open-ev-data-dataset/releases/latest';
+const OPEN_EV_DATA_URL='https://github.com/open-ev-data/open-ev-data-dataset/releases/latest/download/open-ev-data.json';
 async function loadOpenEvDataset(){
- const cacheKey='vva_open_ev_dataset_v1',ttl=24*60*60*1000;
- try{const cached=JSON.parse(localStorage.getItem(cacheKey)||'null');if(cached&&cached.time&&Date.now()-cached.time<ttl&&Array.isArray(cached.vehicles))return cached.vehicles;}catch(e){}
- const releaseResponse=await fetch(OPEN_EV_RELEASE_API,{headers:{'Accept':'application/vnd.github+json'},cache:'no-cache'});if(!releaseResponse.ok)throw new Error('OpenEV release-informatie niet bereikbaar ('+releaseResponse.status+')');
- const release=await releaseResponse.json();const asset=(release.assets||[]).find(a=>/\.json$/i.test(a.name||''));if(!asset||!asset.browser_download_url)throw new Error('Geen JSON-dataset gevonden in de nieuwste OpenEV-release');
- const response=await fetch(asset.browser_download_url,{cache:'no-cache'});if(!response.ok)throw new Error('EV-dataset niet bereikbaar ('+response.status+')');
- const data=await response.json();const vehicles=Array.isArray(data.vehicles)?data.vehicles:[];if(!vehicles.length)throw new Error('EV-dataset bevat geen voertuigrecords');
+ const cacheKey='vva_open_ev_dataset_v2',ttl=24*60*60*1000;
+ try{const cached=JSON.parse(localStorage.getItem(cacheKey)||'null');if(cached&&cached.time&&Date.now()-cached.time<ttl&&Array.isArray(cached.vehicles)&&cached.vehicles.length)return cached.vehicles;}catch(e){}
+ let response;
+ try{
+  response=await fetch(OPEN_EV_DATA_URL,{cache:'no-cache'});
+ }catch(e){
+  throw new Error('De browser blokkeert de datasetdownload (netwerk/CORS).');
+ }
+ if(!response.ok)throw new Error('OpenEV-download gaf HTTP '+response.status+'.');
+ let data;
+ try{data=await response.json();}catch(e){throw new Error('De download bevatte geen leesbare JSON-data.');}
+ const vehicles=Array.isArray(data.vehicles)?data.vehicles:[];
+ if(!vehicles.length)throw new Error('De dataset bevat geen herkenbare voertuigrecords.');
  try{localStorage.setItem(cacheKey,JSON.stringify({time:Date.now(),version:data.version||'',vehicles}));}catch(e){}
  return vehicles;
 }
@@ -1393,7 +1400,7 @@ async function lookupEvSpecsFromDataset(){
   const variantLabel=[r.variant,r.trim,r.version].find(x=>x&&String(x).trim());
   status.innerHTML='<b>EV-modelgegevens gevonden</b><br>'+escText(r.brand||make)+' '+escText(r.model||model)+(variantLabel?' · '+escText(variantLabel):'')+' ('+escText(String(r.year||year))+')<br>Automatisch aangevuld: '+[battery?'batterijcapaciteit':'',range?'WLTP-actieradius':'',ac?'AC-laden':'',dc?'DC-laden':'',efficiency?'verbruik':''].filter(Boolean).join(', ')+'.<br><small>Bron: OpenEV Data · model-/fabrieksgegevens, geen actuele accutest. <a href="https://github.com/open-ev-data/open-ev-data-dataset" target="_blank" rel="noopener">Bron en dataset</a>. Matchscore '+best.score+'.</small>';
   if(!$('evNotes').value)$('evNotes').value='Modelspecificaties automatisch gekoppeld via RDW-kentekenprofiel en OpenEV Data. Deze waarden beschrijven de voertuigvariant en zijn geen meting van de actuele batterijconditie.';
- }catch(error){status.textContent='De EV-specificatiedatabase kon niet worden geladen. RDW-gegevens zijn wel opgehaald; probeer later opnieuw of gebruik handmatige fabrikantgegevens. ('+error.message+')';}
+ }catch(error){status.textContent='De EV-specificatiedatabase kon niet worden geladen. RDW-gegevens zijn wel opgehaald. '+(error&&error.message?error.message:'Onbekende downloadfout')+' Controleer de internetverbinding of probeer later opnieuw.';}
 }
 function autoFillEvFromVehicle(source='RDW Open Data'){
  // Vul EV-velden automatisch, maar overschrijf nooit eerder handmatig ingevoerde waarden.
