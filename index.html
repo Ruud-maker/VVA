@@ -339,6 +339,7 @@ textarea{min-height:75px}
   <div class="cardhead">⚡ EV Check – batterij, actieradius &amp; gebruikskosten</div>
   <div class="cardbody">
    <p class="hint">De EV Check heeft twee niveaus. De gratis basischeck gebruikt voertuiggegevens, fabrikantgegevens en eigen invoer. De professionele batterijcheck legt meetresultaten uit een onafhankelijke test of voertuigdiagnose vast. VVA leest zelf geen OBD-data uit en voert geen fysieke accutest uit; niet-gemeten waarden worden nooit als gemeten gepresenteerd.</p>
+   <div id="evSpecLookupStatus" class="result" role="status" aria-live="polite" style="margin:10px 0">EV-specificaties worden na het ophalen van een kenteken automatisch gezocht op basis van merk, model en bouwjaar.</div>
    <div class="grid2" style="margin:12px 0">
     <div class="result"><b>⚡ Niveau 1 – EV Basischeck</b><p class="hint">Voertuiggegevens, capaciteit, WLTP, praktijkverbruik, actieradius en energiekosten.</p></div>
     <div class="result"><b>🔬 Niveau 2 – Professioneel batterijrapport</b><p class="hint">Vastleggen van onafhankelijke SoH-test, diagnosegegevens, meetmethode, datum en eventuele foutmeldingen.</p></div>
@@ -358,7 +359,7 @@ textarea{min-height:75px}
     <label for="evAcPower">AC-laadvermogen (kW)</label><input id="evAcPower" type="number" min="0" step="0.1" placeholder="kW">
     <label for="evDcPower">DC-laadvermogen (kW)</label><input id="evDcPower" type="number" min="0" step="0.1" placeholder="kW">
     <label for="evTestDate">Datum batterijcontrole</label><input id="evTestDate" type="date">
-    <label for="evTestSource">Bron batterijgegevens</label><select id="evTestSource"><option value="">Selecteer bron</option><option>Diagnoserapport</option><option>RDW Open Data</option><option>VIN-decoder (NHTSA)</option><option>Dealer / fabrikant</option><option>Eigen meting</option><option>Opgegeven door verkoper</option><option>Anders / onbekend</option></select>
+    <label for="evTestSource">Bron batterijgegevens</label><select id="evTestSource"><option value="">Selecteer bron</option><option>Diagnoserapport</option><option>RDW Open Data</option><option>OpenEV Data – modelspecificaties</option><option>VIN-decoder (NHTSA)</option><option>Dealer / fabrikant</option><option>Eigen meting</option><option>Opgegeven door verkoper</option><option>Anders / onbekend</option></select>
     <label for="evNotes">Opmerkingen</label><textarea id="evNotes" rows="3" placeholder="Meetmethode, omstandigheden en bijzonderheden"></textarea>
    </div>
    <h3 style="margin-top:22px">Professionele batterijcheck – meetgegevens</h3>
@@ -801,7 +802,8 @@ async function lookupRDW(){
   updateDerivedRdw();
   syncMarketProfile();
   autoFillEvFromVehicle('RDW Open Data');
-  $('status').textContent='RDW-gegevens opgehaald. '+fuelNote+'. Beschikbare EV-gegevens zijn automatisch overgenomen; accucapaciteit en batterijgezondheid zijn niet in RDW Open Data beschikbaar en blijven handmatig. Terugroepacties worden apart gecontroleerd met de knop hieronder.';
+  lookupEvSpecsFromDataset();
+  $('status').textContent='RDW-gegevens opgehaald. '+fuelNote+'. Voor elektrische voertuigen worden aanvullende fabrieks-/modelspecificaties nu automatisch gezocht op basis van het kentekenprofiel. Batterijgezondheid blijft een afzonderlijke meting.';
   await updateVehiclePhoto();if(requestId!==rdwLookupSequence)return;saveLastVehicle();await lookupRecalls();
  }catch(e){
   if(requestId!==rdwLookupSequence)return;
@@ -1345,6 +1347,54 @@ function removeMarketAd(i){marketAds.splice(i,1);renderMarketAds();}
 function escapeMarketHtml(x){return String(x||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 
 function market(site){const q=[v('make'),v('model'),(v('first')||'').slice(0,4),'occasion'].filter(Boolean).join(' ');if(!q){alert('Vul eerst merk en model in of haal RDW-gegevens op.');return}window.open('https://www.google.com/search?q='+encodeURIComponent(q+' site:'+site),'_blank','noopener')}
+const OPEN_EV_RELEASE_API='https://api.github.com/repos/open-ev-data/open-ev-data-dataset/releases/latest';
+async function loadOpenEvDataset(){
+ const cacheKey='vva_open_ev_dataset_v1',ttl=24*60*60*1000;
+ try{const cached=JSON.parse(localStorage.getItem(cacheKey)||'null');if(cached&&cached.time&&Date.now()-cached.time<ttl&&Array.isArray(cached.vehicles))return cached.vehicles;}catch(e){}
+ const releaseResponse=await fetch(OPEN_EV_RELEASE_API,{headers:{'Accept':'application/vnd.github+json'},cache:'no-cache'});if(!releaseResponse.ok)throw new Error('OpenEV release-informatie niet bereikbaar ('+releaseResponse.status+')');
+ const release=await releaseResponse.json();const asset=(release.assets||[]).find(a=>/\.json$/i.test(a.name||''));if(!asset||!asset.browser_download_url)throw new Error('Geen JSON-dataset gevonden in de nieuwste OpenEV-release');
+ const response=await fetch(asset.browser_download_url,{cache:'no-cache'});if(!response.ok)throw new Error('EV-dataset niet bereikbaar ('+response.status+')');
+ const data=await response.json();const vehicles=Array.isArray(data.vehicles)?data.vehicles:[];if(!vehicles.length)throw new Error('EV-dataset bevat geen voertuigrecords');
+ try{localStorage.setItem(cacheKey,JSON.stringify({time:Date.now(),version:data.version||'',vehicles}));}catch(e){}
+ return vehicles;
+}
+function evNorm(x){return String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();}
+async function lookupEvSpecsFromDataset(){
+ const status=$('evSpecLookupStatus');if(!status)return;
+ const make=v('make'),model=v('model'),year=String(v('first')||'').slice(0,4),rdwVariant=v('vehicleType');
+ if(!make||!model||!year){status.textContent='EV-specificaties niet gezocht: RDW heeft onvoldoende merk-, model- of bouwjaargegevens geleverd.';return;}
+ status.textContent='EV-database wordt opgehaald; zoeken op '+make+' '+model+' ('+year+').';
+ try{
+  const rows=await loadOpenEvDataset();
+  const m=evNorm(make),mo=evNorm(model),rv=evNorm(rdwVariant);
+  const candidates=rows.map(r=>{
+   const b=evNorm(r.brand),md=evNorm(r.model),variant=evNorm(r.variant);
+   const y=Number(r.year||0);let score=0;
+   if(b===m)score+=6;else if(b.includes(m)||m.includes(b))score+=2;
+   if(md===mo)score+=10;else if(md&&mo&&(md.includes(mo)||mo.includes(md)))score+=6;
+   else {const words=mo.split(' ').filter(w=>w.length>1);const hits=words.filter(w=>(md+' '+variant).includes(w)).length;score+=hits*2;}
+   if(rv&&variant&&rv.split(' ').some(w=>w.length>2&&variant.includes(w)))score+=3;
+   if(y===Number(year))score+=4;else if(y&&Math.abs(y-Number(year))===1)score+=1;
+   return {r,score,b,md,variant,y};
+  }).filter(x=>x.score>=12).sort((a,b)=>b.score-a.score);
+  if(!candidates.length){status.textContent='Geen voldoende betrouwbare match gevonden voor '+make+' '+model+' '+year+'. De RDW-gegevens blijven staan; vul specificaties alleen aan met gecontroleerde voertuigdocumentatie.';return;}
+  const best=candidates[0],r=best.r;
+  const battery=r.battery?.capacity_kwh??r.battery?.capacity??'';
+  const range=r.range?.wltp?.km??'';
+  const ac=r.charging?.ac?.max_power_kw??r.charging?.ac_power_kw??'';
+  const dc=r.charging?.dc?.max_power_kw??r.charging?.dc_power_kw??'';
+  const efficiency=r.efficiency?.wltp?.kwh_per_100km??r.consumption?.wltp_kwh_100km??'';
+  if(battery&&!v('evReferenceKwh'))$('evReferenceKwh').value=Number(battery.replace(',','.'))||'';
+  if(range&&!v('evWltp'))$('evWltp').value=Number(range.replace(',','.'))||'';
+  if(ac&&!v('evAcPower'))$('evAcPower').value=Number(ac.replace(',','.'))||'';
+  if(dc&&!v('evDcPower'))$('evDcPower').value=Number(dc.replace(',','.'))||'';
+  if(efficiency&&!v('evConsumption'))$('evConsumption').value=Number(efficiency.replace(',','.'))||'';
+  const option=[...$('evTestSource').options].find(o=>o.value==='OpenEV Data – modelspecificaties');if(option&&$('evTestSource').value==='')$('evTestSource').value=option.value;
+  const variantLabel=[r.variant,r.trim,r.version].find(x=>x&&String(x).trim());
+  status.innerHTML='<b>EV-modelgegevens gevonden</b><br>'+escText(r.brand||make)+' '+escText(r.model||model)+(variantLabel?' · '+escText(variantLabel):'')+' ('+escText(String(r.year||year))+')<br>Automatisch aangevuld: '+[battery?'batterijcapaciteit':'',range?'WLTP-actieradius':'',ac?'AC-laden':'',dc?'DC-laden':'',efficiency?'verbruik':''].filter(Boolean).join(', ')+'.<br><small>Bron: OpenEV Data · model-/fabrieksgegevens, geen actuele accutest. <a href="https://github.com/open-ev-data/open-ev-data-dataset" target="_blank" rel="noopener">Bron en dataset</a>. Matchscore '+best.score+'.</small>';
+  if(!$('evNotes').value)$('evNotes').value='Modelspecificaties automatisch gekoppeld via RDW-kentekenprofiel en OpenEV Data. Deze waarden beschrijven de voertuigvariant en zijn geen meting van de actuele batterijconditie.';
+ }catch(error){status.textContent='De EV-specificatiedatabase kon niet worden geladen. RDW-gegevens zijn wel opgehaald; probeer later opnieuw of gebruik handmatige fabrikantgegevens. ('+error.message+')';}
+}
 function autoFillEvFromVehicle(source='RDW Open Data'){
  // Vul EV-velden automatisch, maar overschrijf nooit eerder handmatig ingevoerde waarden.
  const copyIfBlank=(target,sourceId)=>{const value=v(sourceId);if($(target)&&!v(target)&&value!=='')$(target).value=value};
