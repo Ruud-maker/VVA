@@ -61,6 +61,16 @@ textarea{min-height:75px}
 .nl-plate input#plate::placeholder{color:rgba(0,0,0,.38);opacity:1;letter-spacing:1.5px}
 .nl-plate:focus-within{outline:3px solid rgba(8,118,207,.25);outline-offset:2px}
 @media(max-width:520px){.nl-plate{height:54px}.nl-plate-eu{width:35px;flex-basis:35px}.nl-plate input#plate{font-size:25px;letter-spacing:1.5px}}
+
+@media print{
+ body{background:#fff!important;color:#111!important}
+ .tabs,.actions,button,.no-print,.ad-label,.ad-title{display:none!important}
+ .tabpane{display:block!important;break-inside:avoid}
+ .panel,.card{box-shadow:none!important;border:1px solid #bbb!important;break-inside:avoid}
+ input,select,textarea{border:0!important;background:transparent!important;color:#111!important}
+ a{color:#111!important;text-decoration:none!important}
+ .hero{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}
 </style><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8699350008843793" crossorigin="anonymous"></script>
 </head><body>
 <header aria-label="VVA Check met uw Volvo EX30, Hollandse molen en zon" class="hero"></header>
@@ -134,6 +144,8 @@ textarea{min-height:75px}
 <label for="euroCategory">Europese voertuigcategorie</label><input id="euroCategory"/>
 <label for="vehicleType">Type / uitvoering</label><input id="vehicleType"/>
 <label for="regDate">Datum laatste tenaamstelling</label><input id="regDate" type="date"/>
+<label for="importStatus">Importindicatie (afgeleid uit RDW-datums)</label><input id="importStatus" readonly placeholder="Wordt automatisch bepaald"/>
+<label for="apkStatus">APK-status (afgeleid uit vervaldatum)</label><input id="apkStatus" readonly placeholder="Wordt automatisch bepaald"/>
 
 
 <label for="fuelCombined">Verbruik gecombineerd</label><input id="fuelCombined"/>
@@ -399,7 +411,7 @@ textarea{min-height:75px}
 <p class="hint" style="text-align:center">VVA Check – Vehicle Valuation Assistant · Altijd een goed inzicht in uw voertuig</p>
 </main>
 <script>
-const ids=['plate','vin','make','model','first','km','category','body','color','fuel','power','epower','battery','range','mass','catalogue','apk','co2','emission','nlfirst','seats','doors','cylinders','displacement','massEmpty','maxMass','towBraked','towUnbraked','length','width','height','wheelbase','euroCategory','vehicleType','regDate','ownersPrivate','ownersBusiness','ownersTotal','grossBpmRdw','fuelCombined','fuelCity','fuelOutside','co2Weighted','emissionCode','electricPower','hybridClass','odometerJudgement','odometerYear','rdwsource','recallsData','purchase','grossBpm','netBpm','taricCode','goodsDescription','dutyRate','measures','origin','importOrigin','importPrice','freight','importDuty','vatRate','otherCosts','inland','rdwCosts','bpmGross2','depreciation','bpmMethod','taricCodeFull','originCountry','taricDescription','taricRate','proof','taricChecked','additionalCode','taricMeasures','valuationPlate','valuationMileage','valuationConsumerPrice','dayValue','tradeValue','valuationDate','valuationSource','valuationNotes','evPlate','evMileage','evMotorPower','evReferenceKwh','evMeasuredKwh','evSoh','evWltp','evRealRange','evConsumption','evAcPower','evDcPower','evTestDate','evTestSource','evNotes','evElectricityPrice','evAnnualKm','evPetrolConsumption','evPetrolPrice'];
+const ids=['plate','vin','make','model','first','km','category','body','color','fuel','power','epower','battery','range','mass','catalogue','apk','co2','emission','nlfirst','seats','doors','cylinders','displacement','massEmpty','maxMass','towBraked','towUnbraked','length','width','height','wheelbase','euroCategory','vehicleType','regDate','ownersPrivate','ownersBusiness','ownersTotal','grossBpmRdw','fuelCombined','fuelCity','fuelOutside','co2Weighted','emissionCode','electricPower','hybridClass','odometerJudgement','odometerYear','importStatus','apkStatus','rdwsource','recallsData','purchase','grossBpm','netBpm','taricCode','goodsDescription','dutyRate','measures','origin','importOrigin','importPrice','freight','importDuty','vatRate','otherCosts','inland','rdwCosts','bpmGross2','depreciation','bpmMethod','taricCodeFull','originCountry','taricDescription','taricRate','proof','taricChecked','additionalCode','taricMeasures','valuationPlate','valuationMileage','valuationConsumerPrice','dayValue','tradeValue','valuationDate','valuationSource','valuationNotes','evPlate','evMileage','evMotorPower','evReferenceKwh','evMeasuredKwh','evSoh','evWltp','evRealRange','evConsumption','evAcPower','evDcPower','evTestDate','evTestSource','evNotes','evElectricityPrice','evAnnualKm','evPetrolConsumption','evPetrolPrice'];
 let dossiers=JSON.parse(localStorage.getItem('vva_check_dossiers')||'[]'),currentId=null;
 const $=id=>document.getElementById(id),v=id=>($(id)?.value||'').trim(),n=id=>Math.max(0,Number($(id)?.value)||0);
 
@@ -513,6 +525,12 @@ async function openImport(btn){
 function showTab(id,btn){document.querySelectorAll('.tabpane').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));$(id).classList.add('active');if(btn)btn.classList.add('active');if(id==='energy'&&!energyPoint&&!energyGpsAttempted){energyGpsAttempted=true;useMyLocation(true)}}
 function set(id,value){if(value!==undefined&&value!==null&&value!=='')$(id).value=value}
 function dateValue(x){if(!x)return '';let s=String(x);if(/^\d{8}$/.test(s))return s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6,8);if(/^\d{4}-\d{2}-\d{2}/.test(s))return s.slice(0,10);return ''}
+function updateDerivedRdw(){
+ const first=v('first'),nl=v('nlfirst'),apk=v('apk');
+ if(first&&nl){const a=new Date(first+'T00:00:00'),b=new Date(nl+'T00:00:00');$('importStatus').value=a.getTime()<b.getTime()?'Waarschijnlijk importvoertuig (eerste toelating vóór registratie NL)':'Geen importindicatie op basis van deze datums';}else $('importStatus').value='Niet vast te stellen met beschikbare datums';
+ if(apk){const d=new Date(apk+'T23:59:59');$('apkStatus').value=d.getTime()>=Date.now()?'APK geldig t/m '+apk:'APK-vervaldatum verstreken: '+apk;}else $('apkStatus').value='Geen APK-vervaldatum beschikbaar';
+}
+
 function cleanPlate(x){return x.toUpperCase().replace(/[^A-Z0-9]/g,'')}
 // Accepteer alleen bekende Nederlandse kentekenpatronen; willekeurige woorden
 // zoals AURORE mogen nooit automatisch in het kentekenveld terechtkomen.
@@ -707,7 +725,7 @@ async function lookupRDW(){
  if(!plate){$('status').textContent='Vul eerst een kenteken in.';return}
  $('plate').value=plate;
  $('status').textContent='RDW-voertuiggegevens en brandstofgegevens worden opgehaald…';clearVehiclePhoto();clearEnergyResults('Voertuig gewijzigd; zoek laadpunten of tankstations opnieuw.');
- const clear=['make','model','first','nlfirst','km','category','body','color','fuel','power','epower','battery','range','mass','catalogue','apk','co2','emission','seats','doors','cylinders','displacement','massEmpty','maxMass','towBraked','towUnbraked','length','width','height','wheelbase','euroCategory','vehicleType','regDate','grossBpmRdw','fuelCombined','fuelCity','fuelOutside','co2Weighted','emissionCode','electricPower','hybridClass','odometerJudgement','odometerYear'];
+ const clear=['importStatus','apkStatus','make','model','first','nlfirst','km','category','body','color','fuel','power','epower','battery','range','mass','catalogue','apk','co2','emission','seats','doors','cylinders','displacement','massEmpty','maxMass','towBraked','towUnbraked','length','width','height','wheelbase','euroCategory','vehicleType','regDate','grossBpmRdw','fuelCombined','fuelCity','fuelOutside','co2Weighted','emissionCode','electricPower','hybridClass','odometerJudgement','odometerYear'];
  clear.forEach(id=>$(id).value='');syncMarketProfile();$('rdwsource').value='Bezig…';
  try{
   const mainUrl='https://opendata.rdw.nl/resource/m9d7-ebf2.json?kenteken='+encodeURIComponent(plate)+'&$limit=1';
@@ -762,6 +780,7 @@ async function lookupRDW(){
   }catch(fuelError){fuelNote='Brandstofdataset niet bereikbaar'}
   if(requestId!==rdwLookupSequence)return;
   $('rdwsource').value='RDW Open Data – basis + brandstof';
+  updateDerivedRdw();
   syncMarketProfile();
   autoFillEvFromVehicle('RDW Open Data');
   $('status').textContent='RDW-gegevens opgehaald. '+fuelNote+'. Beschikbare EV-gegevens zijn automatisch overgenomen; accucapaciteit en batterijgezondheid zijn niet in RDW Open Data beschikbaar en blijven handmatig. Terugroepacties worden apart gecontroleerd met de knop hieronder.';
@@ -868,7 +887,7 @@ function isValidDutchHistoryPlate(value){
  return p.length===6 && /[A-Z]/.test(p) && /[0-9]/.test(p);
 }
 function saveLastVehicle(){
- const vehicleFields=['plate','vin','make','model','first','km','category','body','color','fuel','power','epower','battery','range','mass','catalogue','apk','co2','emission','nlfirst','seats','doors','cylinders','displacement','massEmpty','maxMass','towBraked','towUnbraked','length','width','height','wheelbase','euroCategory','vehicleType','regDate','grossBpmRdw','fuelCombined','fuelCity','fuelOutside','co2Weighted','emissionCode','electricPower','hybridClass','odometerJudgement','odometerYear','rdwsource','recallsData'];
+ const vehicleFields=['plate','vin','make','model','first','km','category','body','color','fuel','power','epower','battery','range','mass','catalogue','apk','co2','emission','nlfirst','seats','doors','cylinders','displacement','massEmpty','maxMass','towBraked','towUnbraked','length','width','height','wheelbase','euroCategory','vehicleType','regDate','grossBpmRdw','fuelCombined','fuelCity','fuelOutside','co2Weighted','emissionCode','electricPower','hybridClass','odometerJudgement','odometerYear','importStatus','apkStatus','rdwsource','recallsData'];
  const fields={};vehicleFields.forEach(id=>fields[id]=v(id));
  const clean=String(v('plate')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
  const validPlate=isValidDutchHistoryPlate(clean);
@@ -1220,7 +1239,28 @@ async function searchEnergyNearby(){
  }
 }
 function calcBpm(){return calcBpmFromImport()}
-function calcBpmFromImport(){const gross=n('grossBpm'),dep=n('depreciation');if(!v('grossBpm')||!v('depreciation')){alert('Vul bruto BPM en afschrijving in.');return}if(dep>100){alert('Afschrijving kan niet hoger zijn dan 100%.');return}const net=gross*(1-dep/100);$('netBpm').value=money(net);$('bpmDetail').innerHTML='<b>Resterende BPM: '+money(net)+'</b><br>Bruto BPM: '+money(gross)+'<br>Afschrijving ('+dep+'%): '+money(gross-net)+'<br>Methode: '+v('bpmMethod')+'<br><small>Indicatieve berekening; controleer tarief en methode.</small>';}
+function calcBpmFromImport(){
+ const dep=n('depreciation');
+ if(v('depreciation')===''||dep<0||dep>100){alert('Vul een afschrijvingspercentage tussen 0 en 100 in.');return}
+ let gross=n('grossBpm'),calculationNote='';
+ const co2=n('co2'),fuel=(v('fuel')||'').toLowerCase(),firstDate=v('first');
+ if(!(gross>0)){
+  if(!(co2>=0)){alert('Vul bruto BPM in of haal RDW-gegevens met CO₂-uitstoot op.');return}
+  const year=firstDate?Number(firstDate.slice(0,4)):0;
+  if(year&&year<2026){alert('Voor voertuigen met een eerste toelating vóór 2026 moet het toepasselijke historische BPM-tarief worden vastgesteld. Vul de gecontroleerde bruto BPM handmatig in.');return}
+  if(v('co2Weighted')&&Number(v('co2Weighted'))>0){alert('Er is ook een gewogen CO₂-waarde aanwezig. Controleer welke CO₂-meetwaarde voor deze auto en aangifte wettelijk geldt.');return}
+  const bands=[{from:0,base:687,rate:2},{from:77,base:841,rate:82},{from:100,base:2727,rate:181},{from:139,base:9786,rate:297},{from:155,base:14538,rate:594}];
+  let band=bands[0];for(const b of bands){if(co2>=b.from)band=b;}
+  gross=band.base+(co2-band.from)*band.rate;
+  let diesel=0;
+  if(fuel.includes('diesel')&&co2>69)diesel=(co2-69)*114.83;
+  gross+=diesel;
+  $('grossBpm').value=gross.toFixed(2);
+  calculationNote='Bruto BPM berekend met Belastingdienst-tarieven 2026 op basis van ingevoerde RDW-CO₂-waarde'+(diesel?' inclusief dieseltoeslag '+money(diesel):'')+'.';
+ }else calculationNote='Bruto BPM gebruikt uit handmatige invoer.';
+ const net=gross*(1-dep/100);$('netBpm').value=money(net);
+ $('bpmDetail').innerHTML='<b>Indicatieve resterende BPM: '+money(net)+'</b><br>Bruto BPM: '+money(gross)+'<br>Afschrijving ('+dep+'%): '+money(gross-net)+'<br>Methode: '+esc(v('bpmMethod'))+'<br><small>'+calculationNote+' Afschrijvingspercentage moet afzonderlijk zijn onderbouwd met de toegestane methode. Voor oudere voertuigen, afwijkende CO₂-meetmethoden en bijzondere voertuigcategorieën is een historische tariefcontrole nodig. Geen BPM-aangifte.</small><br><a href="https://www.belastingdienst.nl/wps/wcm/connect/nl/bpm/content/personenauto-bpm-tarief-berekenen" target="_blank" rel="noopener">Controleer officiële BPM-regels ↗</a>';
+}
 function calcImport(){const price=n('importPrice'),freight=n('freight'),rate=n('importDuty'),vatRate=n('vatRate')/100,origin=v('importOrigin');if(!price){alert('Vul aankoopprijs in.');return}const base=price+freight,duty=origin==='non-eu'?base*rate/100:0,vat=origin==='non-eu'?(base+duty+n('otherCosts'))*vatRate:0,total=price+freight+duty+vat+n('otherCosts')+n('inland')+n('rdwCosts');$('importResult').innerHTML='Aankoopprijs: '+money(price)+'<br>Transport tot EU-grens: '+money(freight)+'<br>Indicatief invoerrecht: '+money(duty)+'<br>Indicatieve btw: '+money(vat)+'<br>Overige kosten: '+money(n('otherCosts')+n('inland')+n('rdwCosts'))+'<hr><span class="total">Totaal vóór BPM: '+money(total)+'</span><small>Vereenvoudigde indicatie; controleer de wettelijke douane- en btw-grondslag.</small>'}
 
 // Foto-naar-marktvergelijking: foto blijft lokaal op het apparaat; advertenties worden bewust handmatig gecontroleerd.
