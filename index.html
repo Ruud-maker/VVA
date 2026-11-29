@@ -208,17 +208,18 @@ textarea{min-height:75px}
  <div class="cardhead">⛽ Tankstations &amp; laadpunten</div>
  <div class="cardbody">
   <p class="hint">Zoek zonder GPS op basis van een plaatsnaam of postcode. Het voertuigtype en de brandstof worden uit de voertuiggegevens afgeleid.</p>
+  <div class="actions" style="margin:10px 0"><button type="button" class="secondary" onclick="useMyLocation()">◎ Gebruik mijn GPS-locatie</button></div>
   <div class="lookupgroup" style="grid-template-columns:1fr auto;gap:8px">
    <div><label for="energyLocation">Plaats of postcode</label><input id="energyLocation" placeholder="Postcode 1234AB of plaats" autocomplete="postal-code" maxlength="30"/></div>
    <button type="button" onclick="searchEnergyByText()">Zoek locatie</button>
   </div>
   <div class="result" style="margin:10px 0;padding:12px">
-   <b>Google Maps-laadpunten</b>
-   <small class="hint">Zoekresultaten worden bepaald op basis van de door jou ingevoerde plaats of postcode. GPS is niet nodig.</small>
+   <b>Tankstations &amp; laadpunten in de buurt</b>
+   <small class="hint">GPS wordt automatisch opgevraagd wanneer je dit tabblad opent. Je browser vraagt hiervoor toestemming. Je kunt ook handmatig zoeken.</small>
   </div>
   <div id="energyMap" style="display:none;width:100%;height:320px;border-radius:12px;overflow:hidden;margin:10px 0" aria-label="Kaart met laadpunten"></div>
   <div id="energyVehicleHint" class="hint">Voer eerst een kenteken of VIN in om brandstof en voertuigtype te herkennen.</div>
-  <div id="energyStatus" class="status" aria-live="polite">Vul hierboven een plaats of postcode in om te zoeken.</div>
+  <div id="energyStatus" class="status" aria-live="polite">VVA probeert automatisch je locatie op te halen. Geef toestemming of vul een plaats of postcode in.</div>
   <div id="energyResults" style="display:grid;gap:8px;margin-top:10px"></div>
   <div id="chargingPriceSummary" class="result" style="margin-top:12px;display:none"></div>
   <div id="fuelPriceSummary" class="result" style="margin-top:12px;display:none"></div>
@@ -505,7 +506,7 @@ async function openImport(btn){
   }else{alert('Onjuist wachtwoord. Import & BPM blijft afgeschermd.');}
  }catch(e){alert('De wachtwoordcontrole werkt niet in deze browser. Open de website via HTTPS en probeer opnieuw.');}
 }
-function showTab(id,btn){document.querySelectorAll('.tabpane').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));$(id).classList.add('active');if(btn)btn.classList.add('active')}
+function showTab(id,btn){document.querySelectorAll('.tabpane').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));$(id).classList.add('active');if(btn)btn.classList.add('active');if(id==='energy'&&!energyPoint&&!energyGpsAttempted){energyGpsAttempted=true;useMyLocation(true)}}
 function set(id,value){if(value!==undefined&&value!==null&&value!=='')$(id).value=value}
 function dateValue(x){if(!x)return '';let s=String(x);if(/^\d{8}$/.test(s))return s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6,8);if(/^\d{4}-\d{2}-\d{2}/.test(s))return s.slice(0,10);return ''}
 function cleanPlate(x){return x.toUpperCase().replace(/[^A-Z0-9]/g,'')}
@@ -945,6 +946,27 @@ function clearEnergyResults(message){
  if(message&&$('energyStatus'))$('energyStatus').textContent=message;
 }
 let energyPoint=null;
+let energyGpsAttempted=false;
+async function fetchOverpass(query){
+ const endpoints=[
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter'
+ ];
+ let lastError=null;
+ for(const endpoint of endpoints){
+  try{
+   const controller=new AbortController();
+   const timer=setTimeout(()=>controller.abort(),22000);
+   const response=await fetch(endpoint+'?data='+encodeURIComponent(query),{signal:controller.signal,headers:{'Accept':'application/json'}});
+   clearTimeout(timer);
+   if(!response.ok)throw new Error('HTTP '+response.status);
+   return await response.json();
+  }catch(error){lastError=error;}
+ }
+ throw new Error('Alle OpenStreetMap-servers zijn tijdelijk niet bereikbaar ('+(lastError?.message||'onbekende fout')+'). Probeer het later opnieuw.');
+}
+
 function updateEnergyVehicleHint(){const f=(v('fuel')||'').toLowerCase();const electric= f.includes('elektr')||f.includes('electric');$('energyVehicleHint').textContent='Herkend voertuig: '+[v('make'),v('model')].filter(Boolean).join(' ')+' · Brandstof: '+(v('fuel')||'nog niet bekend')+'. '+(electric?'Laadpunten worden getoond.':'Tankstations worden getoond; bij een plug-in hybride kunnen beide relevant zijn.');}
 function haversineKm(a,b){const r=6371,dLat=(b.lat-a.lat)*Math.PI/180,dLon=(b.lon-a.lon)*Math.PI/180,x=Math.sin(dLat/2)**2+Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLon/2)**2;return 2*r*Math.asin(Math.sqrt(x));}
 // VVA CHECK GOOGLE MAPS: vervang de tekst hieronder door de nieuwe, domein- en API-beperkte browser-API-sleutel.
@@ -984,7 +1006,20 @@ async function searchGoogleChargingStations(){
  items.forEach(item=>{const marker=new google.maps.Marker({map,position:{lat:item.lat,lng:item.lon},title:item.name});marker.addListener('click',()=>{info.setContent('<strong>'+esc(item.name)+'</strong><br>'+esc(item.address));info.open({map,anchor:marker});});});
  return items;
 }
-function useMyLocation(){clearEnergyResults('Nieuwe GPS-locatie wordt opgehaald…');const st=$('energyStatus');if(!navigator.geolocation){st.textContent='GPS wordt door deze browser niet ondersteund.';return}st.textContent='Toestemming voor locatie wordt gevraagd…';navigator.geolocation.getCurrentPosition(pos=>{energyPoint={lat:pos.coords.latitude,lon:pos.coords.longitude};st.textContent='GPS-locatie ontvangen. Zoek nu tankstations of laadpunten.';addGoogleMapsLocationButton();searchEnergyNearby()},err=>{st.textContent=err.code===1?'Locatietoegang geweigerd. Vul hieronder een plaats of postcode in.':'Locatie kon niet worden bepaald. Vul hieronder een plaats of postcode in.'},{enableHighAccuracy:true,timeout:12000,maximumAge:300000});}
+function useMyLocation(automatic=false){
+ clearEnergyResults('Actuele locatie wordt opgehaald…');
+ const st=$('energyStatus');
+ if(!navigator.geolocation){st.textContent='GPS wordt niet ondersteund. Vul hieronder een plaats of postcode in.';return}
+ st.textContent=automatic?'VVA vraagt toestemming voor je locatie. Sta locatiegebruik toe om automatisch te zoeken…':'Toestemming voor locatie wordt gevraagd…';
+ navigator.geolocation.getCurrentPosition(pos=>{
+  energyPoint={lat:pos.coords.latitude,lon:pos.coords.longitude};
+  st.textContent='Locatie gevonden. Tankstations en laadpunten worden automatisch gezocht…';
+  addGoogleMapsLocationButton();
+  searchEnergyNearby();
+ },err=>{
+  st.textContent=(err.code===1?'Geen toestemming voor GPS.':'GPS kon de locatie niet bepalen.')+' Je kunt ook handmatig een plaats of postcode invoeren.';
+ },{enableHighAccuracy:true,timeout:15000,maximumAge:300000});
+}
 async function searchEnergyByText(){clearEnergyResults('Nieuwe locatie wordt opgezocht…');const q=v('energyLocation').trim();try{localStorage.setItem('vva_energy_location',q)}catch(e){}if(!q){$('energyStatus').textContent='Vul een plaats of postcode in.';return}const pc=q.replace(/\\s/g,'').toUpperCase();if(/^\\d/.test(pc)&&!/^\\d{4}[A-Z]{2}$/.test(pc)){$('energyStatus').textContent='Vul een Nederlandse postcode van 6 tekens in, bijvoorbeeld 4701AB (4 cijfers en 2 letters), of een plaatsnaam.';return}$('energyStatus').textContent='Locatie wordt opgezocht…';try{const url='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=nl&q='+encodeURIComponent(q);const r=await fetch(url,{headers:{'Accept':'application/json'}});if(!r.ok)throw Error('Locatiezoekdienst niet bereikbaar');const a=await r.json();if(!a.length)throw Error('Geen locatie gevonden');energyPoint={lat:Number(a[0].lat),lon:Number(a[0].lon)};$('energyStatus').textContent='Locatie gevonden: '+a[0].display_name;addGoogleMapsLocationButton();await searchEnergyNearby()}catch(e){$('energyStatus').textContent='Locatie zoeken mislukt: '+e.message;}}
 
 async function getChargingPriceSummary(){
@@ -1135,9 +1170,7 @@ async function enrichGoogleChargingPrices(googleItems){
 async function getOsmFuelStations(){
  const around='(around:10000,'+energyPoint.lat+','+energyPoint.lon+')';
  const query='[out:json][timeout:25];(node'+around+'[amenity=fuel];way'+around+'[amenity=fuel];);out center tags;';
- const r=await fetch('https://overpass-api.de/api/interpreter?data='+encodeURIComponent(query));
- if(!r.ok)throw Error('OpenStreetMap antwoordde met HTTP '+r.status);
- const d=await r.json();
+ const d=await fetchOverpass(query);
  return (d.elements||[]).map(x=>{
   const lat=x.lat??x.center?.lat,lon=x.lon??x.center?.lon;if(lat==null||lon==null)return null;
   return {name:x.tags?.name||x.tags?.brand||'Tankstation',type:'fuel',lat,lon,tags:x.tags||{},distance:haversineKm(energyPoint,{lat,lon})};
@@ -1146,9 +1179,7 @@ async function getOsmFuelStations(){
 async function getOsmChargingStations(){
  const around='(around:10000,'+energyPoint.lat+','+energyPoint.lon+')';
  const query='[out:json][timeout:25];(node'+around+'[amenity=charging_station];way'+around+'[amenity=charging_station];relation'+around+'[amenity=charging_station];);out center tags;';
- const r=await fetch('https://overpass-api.de/api/interpreter?data='+encodeURIComponent(query));
- if(!r.ok)throw Error('OpenStreetMap antwoordde met HTTP '+r.status);
- const data=await r.json();
+ const data=await fetchOverpass(query);
  return (data.elements||[]).map(x=>{
   const lat=x.lat??x.center?.lat,lon=x.lon??x.center?.lon;
   if(lat==null||lon==null)return null;
