@@ -359,7 +359,7 @@ textarea{min-height:75px}
     <label for="evAcPower">AC-laadvermogen (kW)</label><input id="evAcPower" type="number" min="0" step="0.1" placeholder="kW">
     <label for="evDcPower">DC-laadvermogen (kW)</label><input id="evDcPower" type="number" min="0" step="0.1" placeholder="kW">
     <label for="evTestDate">Datum batterijcontrole</label><input id="evTestDate" type="date">
-    <label for="evTestSource">Bron batterijgegevens</label><select id="evTestSource"><option value="">Selecteer bron</option><option>Diagnoserapport</option><option>RDW Open Data</option><option>OpenEV Data – modelspecificaties</option><option>VIN-decoder (NHTSA)</option><option>Dealer / fabrikant</option><option>Eigen meting</option><option>Opgegeven door verkoper</option><option>Anders / onbekend</option></select>
+    <label for="evTestSource">Bron batterijgegevens</label><select id="evTestSource"><option value="">Selecteer bron</option><option>Diagnoserapport</option><option>RDW Open Data</option><option>OpenEV Data – modelspecificaties</option><option>EV Database – modelspecificaties</option><option>VIN-decoder (NHTSA)</option><option>Dealer / fabrikant</option><option>Eigen meting</option><option>Opgegeven door verkoper</option><option>Anders / onbekend</option></select>
     <label for="evNotes">Opmerkingen</label><textarea id="evNotes" rows="3" placeholder="Meetmethode, omstandigheden en bijzonderheden"></textarea>
    </div>
    <h3 style="margin-top:22px">Professionele batterijcheck – meetgegevens</h3>
@@ -430,7 +430,7 @@ textarea{min-height:75px}
 <p class="hint" style="text-align:center">VVA Check – Vehicle Valuation Assistant · Altijd een goed inzicht in uw voertuig</p>
 </main>
 <script>
-const ids=['plate','vin','make','model','first','km','category','body','color','fuel','power','epower','battery','range','mass','catalogue','apk','co2','emission','nlfirst','seats','doors','cylinders','displacement','massEmpty','maxMass','towBraked','towUnbraked','length','width','height','wheelbase','euroCategory','vehicleType','regDate','ownersPrivate','ownersBusiness','ownersTotal','grossBpmRdw','fuelCombined','fuelCity','fuelOutside','co2Weighted','emissionCode','electricPower','hybridClass','odometerJudgement','odometerYear','importStatus','apkStatus','rdwsource','recallsData','purchase','grossBpm','netBpm','taricCode','goodsDescription','dutyRate','measures','origin','importOrigin','importPrice','freight','importDuty','vatRate','otherCosts','inland','rdwCosts','bpmGross2','depreciation','bpmMethod','taricCodeFull','originCountry','taricDescription','taricRate','proof','taricChecked','additionalCode','taricMeasures','valuationPlate','valuationMileage','valuationConsumerPrice','dayValue','tradeValue','valuationDate','valuationSource','valuationNotes','evPlate','evMileage','evMotorPower','evReferenceKwh','evMeasuredKwh','evSoh','evWltp','evRealRange','evConsumption','evAcPower','evDcPower','evTestDate','evTestSource','evNotes','evElectricityPrice','evAnnualKm','evPetrolConsumption','evPetrolPrice','evTestMethod','evTester','evCellMin','evCellMax','evBatteryTemp','evFaultCodes','evReportReference'];
+const ids=['plate','vin','make','model','first','km','category','body','color','fuel','power','epower','battery','range','mass','catalogue','apk','co2','emission','nlfirst','seats','doors','cylinders','displacement','massEmpty','maxMass','towBraked','towUnbraked','length','width','height','wheelbase','euroCategory','vehicleType','regDate','ownersPrivate','ownersBusiness','ownersTotal','grossBpmRdw','fuelCombined','fuelCity','fuelOutside','co2Weighted','emissionCode','electricPower','hybridClass','odometerJudgement','odometerYear','importStatus','apkStatus','rdwsource','recallsData','purchase','grossBpm','netBpm','taricCode','goodsDescription','dutyRate','measures','origin','importOrigin','importPrice','freight','importDuty','vatRate','otherCosts','inland','rdwCosts','bpmGross2','depreciation','bpmMethod','taricCodeFull','originCountry','taricDescription','taricRate','proof','taricChecked','additionalCode','taricMeasures','valuationPlate','valuationMileage','valuationConsumerPrice','dayValue','tradeValue','valuationDate','valuationSource','valuationNotes','evPlate','evMileage','evMotorPower','evGrossKwh','evReferenceKwh','evMeasuredKwh','evSoh','evWltp','evRealRange','evConsumption','evAcPower','evDcPower','evTestDate','evTestSource','evNotes','evElectricityPrice','evAnnualKm','evPetrolConsumption','evPetrolPrice','evTestMethod','evTester','evCellMin','evCellMax','evBatteryTemp','evFaultCodes','evReportReference'];
 let dossiers=JSON.parse(localStorage.getItem('vva_check_dossiers')||'[]'),currentId=null;
 const $=id=>document.getElementById(id),v=id=>($(id)?.value||'').trim(),n=id=>Math.max(0,Number($(id)?.value)||0);
 
@@ -768,7 +768,7 @@ async function lookupRDW(){
   setIf('towUnbraked',pick(d,'maximum_massa_trekken_ongeremd'));
   setIf('length',pick(d,'lengte'));setIf('width',pick(d,'breedte'));setIf('height',pick(d,'hoogte_voertuig'));
   setIf('wheelbase',pick(d,'wielbasis'));setIf('euroCategory',pick(d,'europese_voertuigcategorie'));
-  setIf('vehicleType',[pick(d,'type'),pick(d,'uitvoering')].filter(Boolean).join(' / '));
+  setIf('vehicleType',[pick(d,'type'),pick(d,'variant'),pick(d,'uitvoering')].filter(Boolean).join(' / '));
   setIf('regDate',dateValue(pick(d,'datum_tenaamstelling')));setIf('grossBpmRdw',pick(d,'bruto_bpm'));
   setIf('odometerJudgement',pick(d,'tellerstandoordeel'));setIf('odometerYear',pick(d,'jaar_laatste_registratie_tellerstand'));
   let fuelNote='Brandstofdataset niet opgehaald';
@@ -787,6 +787,8 @@ async function lookupRDW(){
      // waarden die de bron daadwerkelijk teruggeeft; verzin nooit accudata.
      const rdwWltpRange=pick(f,'actieradius_elektrisch_wltp','elektrische_actieradius_wltp','wltp_actieradius','actieradius_elektrisch');
      setIf('range',rdwWltpRange);
+     const rdwWhKm=pick(f,'elektrisch_verbruik_wltp','elektrisch_verbruik','elektrisch_verbruik_gecombineerd_wltp','elektrisch_verbruik_wltp_wh_km');
+     if(rdwWhKm&&$('evConsumption')&&!v('evConsumption'))$('evConsumption').value=(Number(String(rdwWhKm).replace(',','.'))/10).toFixed(1);
      setIf('fuelCombined',pick(f,'brandstofverbruik_gecombineerd'));
      setIf('fuelCity',pick(f,'brandstofverbruik_stad'));setIf('fuelOutside',pick(f,'brandstofverbruik_buiten'));
      setIf('co2',pick(f,'co2_uitstoot_gecombineerd','emissie_co2_gecombineerd_wltp'));
@@ -1360,6 +1362,17 @@ const OPEN_EV_BUILTIN = [{
  performance:{acceleration_0_100_kmh_s:5.7,top_speed_kmh:180},
  weights:{curb_weight_kg:1900},
  sources:[{type:"oem",title:"Volvo EX30 69 kWh Official Specifications 2024",url:"https://www.volvocars.com/intl/v/cars/ex30"}]
+},{
+ make:{name:"Tesla"}, model:{name:"Model 3"}, year:2025,
+ trim:{slug:"rwd-highland",name:"RWD Highland"},
+ variant:{slug:"h6mr",name:"H6MR · CATL 6M"},
+ powertrain:{drivetrain:"rwd",system_power_kw:208,system_torque_nm:420},
+ battery:{chemistry:"LFP",pack_capacity_kwh_gross:64.0,pack_capacity_kwh_net:60.0,thermal_management:"liquid"},
+ charging:{ac:{max_power_kw:11.0,phases:3},dc:{max_power_kw:175,architecture_voltage_class:"400v"}},
+ range:{rated:[{cycle:"wltp",range_km:520}]},
+ efficiency:{wltp:{kwh_per_100km:13.8}},
+ performance:{acceleration_0_100_kmh_s:6.1,top_speed_kmh:201},
+ sources:[{type:"database",title:"EV Database – Tesla Model 3 RWD Highland CATL 6M (May–December 2025)",url:"https://ev-database.org/nl/auto/3186/Tesla-Model-3-RWD"}]
 }];
 async function loadOpenEvDataset(){
  const cacheKey='vva_open_ev_local_v2',ttl=7*24*60*60*1000;
@@ -1392,11 +1405,14 @@ async function lookupEvSpecsFromDataset(){
    const brand=evNorm(r.make?.name||r.brand?.name||r.brand||r.make||'');
    const md=evNorm(r.model?.name||r.model_name||r.model||'');
    const variant=evNorm([r.variant?.name,r.variant?.slug,r.trim?.name,r.trim?.slug].filter(Boolean).join(' '));
+   const rdwVariant=evNorm(v('vehicleType'));
    const y=Number(r.year||r.model_year||0);let score=0;
    if(brand===m)score+=6;else if(brand&&m&&(brand.includes(m)||m.includes(brand)))score+=2;
    if(md===mo)score+=12;else if(md&&mo&&(md.includes(mo)||mo.includes(md)))score+=7;
    else score+=mo.split(' ').filter(w=>w.length>1&&(md+' '+variant).includes(w)).length*2;
    if(y===year)score+=4;else if(y&&Math.abs(y-year)===1)score+=1;
+   if(rdwVariant&&variant&&rdwVariant.includes(variant.split(' ')[0]))score+=8;
+   if(rdwVariant.includes('h6mr')&&variant.includes('h6mr'))score+=30;
    return {r,score,variant,y};
   }).filter(x=>x.score>=16).sort((a,b)=>b.score-a.score);
   if(!candidates.length){status.textContent='Geen voldoende betrouwbare EV-modelmatch voor '+make+' '+model+' '+year+'. Er worden geen accugegevens gegokt. Vul de specificaties aan met fabrikantdocumentatie.';return;}
@@ -1415,9 +1431,11 @@ async function lookupEvSpecsFromDataset(){
   put('evMotorPower',power);put('evConsumption',efficiency);
   const filled=[gross?'bruto accucapaciteit':'',net?'netto/bruikbare accucapaciteit':'',range?'WLTP-actieradius':'',ac?'AC-laadvermogen':'',dc?'DC-laadvermogen':'',power?'motorvermogen':''].filter(Boolean);
   status.innerHTML='<b>EV-modelgegevens gevonden</b><br>'+escapeMarketHtml(make)+' '+escapeMarketHtml(model)+(variant?' · '+escapeMarketHtml(variant):'')+' ('+year+')<br>Automatisch aangevuld: '+(filled.length?filled.join(', '):'geen specificaties beschikbaar')+'.<br><small>Bron: OpenEV Data / fabrikantgegevens. Dit zijn modelwaarden, geen actuele accutest. Matchscore '+score+'.</small>';
-  const sourceOption=[...$('evTestSource').options].find(o=>o.value==='OpenEV Data – modelspecificaties');
+  const sourceName=(r.sources&&r.sources[0]&&r.sources[0].title||'').includes('EV Database')?'EV Database – modelspecificaties':'OpenEV Data – modelspecificaties';
+  const sourceOption=[...$('evTestSource').options].find(o=>o.value===sourceName);
   if(sourceOption&&!$('evTestSource').value)$('evTestSource').value=sourceOption.value;
-  if(!$('evNotes').value)$('evNotes').value='Fabrieks-/modelgegevens: bruto capaciteit '+(gross?gross+' kWh':'niet beschikbaar')+'; netto/bruikbare capaciteit '+(net?net+' kWh':'niet beschikbaar')+'. WLTP en laadvermogens zijn modelwaarden; geen actuele batterijmeting.';
+  const chemistry=r.battery?.chemistry||'niet bekend';
+  if(!$('evNotes').value)$('evNotes').value='Modelvariant: '+(variant||'niet gespecificeerd')+'. Batterijchemie: '+chemistry+'. Bruto/nominale capaciteit: '+(gross?gross+' kWh':'niet beschikbaar')+'; netto/bruikbare capaciteit: '+(net?net+' kWh':'niet beschikbaar')+'. WLTP en laadvermogens zijn modelwaarden; geen actuele batterijmeting. Bron: '+(r.sources&&r.sources[0]?r.sources[0].title:'modelspecificatiedatabase')+'.';
  }catch(error){status.textContent='EV-specificaties konden niet worden geladen. RDW-gegevens blijven behouden. '+(error&&error.message?error.message:'Onbekende fout');}
 }
 
@@ -1485,7 +1503,7 @@ function calculateEvCosts(){
  if(annual>0)html+='<hr>Indicatief per jaar ('+annual.toLocaleString('nl-NL')+' km):<br>Elektrisch: '+money(ev*annual/100)+'<br>Benzine: '+money(petrol*annual/100)+'<br>Verschil: <b>'+money(Math.abs(diff)*annual/100)+'</b>';
  $('evCostResult').innerHTML=html+'<br><small>Gebaseerd op uitsluitend de ingevulde prijzen en verbruiken; geen rekening gehouden met laadverlies, onderhoud, belasting of vaste kosten.</small>';
 }
-function clearEvCheck(){['evPlate','evMileage','evMotorPower','evReferenceKwh','evMeasuredKwh','evSoh','evWltp','evRealRange','evConsumption','evAcPower','evDcPower','evTestDate','evTestSource','evNotes','evElectricityPrice','evAnnualKm','evPetrolConsumption','evPetrolPrice','evTestMethod','evTester','evCellMin','evCellMax','evBatteryTemp','evFaultCodes','evReportReference'].forEach(id=>{if($(id))$(id).value=''});$('evResult').textContent='EV-velden gewist.';$('evCostResult').textContent='Vul verbruik, energieprijzen en eventueel jaarkilometrage in.';$('evProfessionalResult').textContent='Nog geen professionele meetgegevens verwerkt.';$('evRangeResult').textContent='Vul bruikbare capaciteit en verbruik in om een indicatie te berekenen.';}
+function clearEvCheck(){['evPlate','evMileage','evMotorPower','evGrossKwh','evReferenceKwh','evMeasuredKwh','evSoh','evWltp','evRealRange','evConsumption','evAcPower','evDcPower','evTestDate','evTestSource','evNotes','evElectricityPrice','evAnnualKm','evPetrolConsumption','evPetrolPrice','evTestMethod','evTester','evCellMin','evCellMax','evBatteryTemp','evFaultCodes','evReportReference'].forEach(id=>{if($(id))$(id).value=''});$('evResult').textContent='EV-velden gewist.';$('evCostResult').textContent='Vul verbruik, energieprijzen en eventueel jaarkilometrage in.';$('evProfessionalResult').textContent='Nog geen professionele meetgegevens verwerkt.';$('evRangeResult').textContent='Vul bruikbare capaciteit en verbruik in om een indicatie te berekenen.';}
 function copyVehicleToValuation(){
  $('valuationPlate').value=v('plate');
  if(v('km'))$('valuationMileage').value=v('km');
