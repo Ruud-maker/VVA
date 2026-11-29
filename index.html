@@ -311,6 +311,21 @@ textarea{min-height:75px}
 .import-layout .result{margin-top:12px}
 .import-layout textarea{min-height:76px}
 @media(max-width:760px){.import-layout{grid-template-columns:1fr}.import-layout>.panel:last-child{grid-column:auto}}
+
+/* VVA market comparison: mobile-first refinements */
+#photoMarketPanel .formgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#photoMarketPanel .marketlinks{display:flex;flex-wrap:wrap;gap:8px}
+#photoMarketPanel .marketlinks a{flex:1 1 145px;text-align:center;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+#marketComparisonResults{min-width:0}
+#marketComparisonResults table{font-size:14px}
+#marketComparisonResults th,#marketComparisonResults td{padding:9px 7px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+@media(max-width:600px){
+ #photoMarketPanel .formgrid{grid-template-columns:1fr}
+ #photoMarketPanel .marketlinks{display:grid;grid-template-columns:1fr}
+ #photoMarketPanel .marketlinks a{width:100%;box-sizing:border-box}
+ #marketComparisonResults table{font-size:12px}
+ #marketComparisonResults th,#marketComparisonResults td{padding:8px 6px}
+}
 </style>
 <section class="tabpane" id="evcheck">
  <div class="panel card">
@@ -664,28 +679,28 @@ async function updateVehiclePhoto(){
 let rdwLookupSequence=0;
 
 async function fetchRdwJsonWithFallback(url){
- // RDW blijft de bron. Alleen de transportroute verschilt: direct of via een
- // CORS-doorgeefdienst. De oude AllOrigins-route gaf bij deze RDW-query HTTP 400.
  const attempts=[
-  {name:'RDW rechtstreeks',url},
-  {name:'RDW via cors.dev',url:'https://proxy.cors.dev/'+url}
+  {name:'RDW Open Data',url,tries:2},
+  {name:'RDW via alternatieve CORS-route',url:'https://proxy.cors.dev/'+url,tries:1}
  ];
  let lastError=null;
  for(const attempt of attempts){
-  try{
-   const controller=new AbortController();
-   const timer=setTimeout(()=>controller.abort(),25000);
-   let response;
+  for(let n=0;n<attempt.tries;n++){
    try{
-    response=await fetch(attempt.url,{method:'GET',cache:'no-store',credentials:'omit',signal:controller.signal,headers:{'Accept':'application/json'}});
-   }finally{clearTimeout(timer);}
-   if(!response.ok)throw Error(attempt.name+' HTTP '+response.status);
-   const data=await response.json();
-   if(!Array.isArray(data))throw Error(attempt.name+' gaf geen JSON-lijst terug');
-   return {data,source:attempt.name};
-  }catch(err){lastError=err;}
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),20000);
+    let response;
+    try{
+     response=await fetch(attempt.url,{method:'GET',cache:'no-store',credentials:'omit',signal:controller.signal,headers:{'Accept':'application/json'}});
+    }finally{clearTimeout(timer);}
+    if(!response.ok)throw Error(attempt.name+' HTTP '+response.status);
+    const data=await response.json();
+    if(!Array.isArray(data))throw Error(attempt.name+' gaf geen JSON-lijst terug');
+    return {data,source:attempt.name};
+   }catch(err){lastError=err;}
+  }
  }
- throw Error('Kentekenbron niet bereikbaar via RDW of alternatieve route: '+(lastError?.message||'onbekende fout'));
+ throw Error('RDW-opvraging mislukt. Controleer het kenteken of probeer later opnieuw. Technische melding: '+(lastError?.message||'onbekende fout'));
 }
 
 async function lookupRDW(){
@@ -1212,9 +1227,17 @@ function calcImport(){const price=n('importPrice'),freight=n('freight'),rate=n('
 
 // Foto-naar-marktvergelijking: foto blijft lokaal op het apparaat; advertenties worden bewust handmatig gecontroleerd.
 let marketAds=[];
+function marketYearFromRDW(value){
+ const raw=String(value||'').trim();
+ if(!raw)return '';
+ const iso=raw.match(/(?:^|\D)(19\d{2}|20\d{2})(?=\D|$)/);
+ if(iso)return iso[1];
+ const digits=raw.match(/(19\d{2}|20\d{2})/);
+ return digits?digits[1]:'';
+}
 function syncMarketProfile(){
  const make=v('make'),model=v('model'),first=v('first');
- const year=first?String(first).slice(0,4):'';
+ const year=marketYearFromRDW(first);
  const el=$('photoMarketProfile');
  if(!el)return;
  if(!make&&!model){el.textContent='Voer eerst een kenteken in en haal de RDW-gegevens op. Het voertuigprofiel verschijnt hier automatisch.';return}
@@ -1225,35 +1248,42 @@ function preparePhotoMarketSearch(){
  syncMarketProfile();
  const make=v('make'),model=v('model');
  if(!make||!model){alert('Haal eerst de voertuiggegevens op via RDW.');return}
- const first=v('first'),year=first?String(first).slice(0,4):'';
+ const year=marketYearFromRDW(v('first'));
  const terms=[make,model,year].filter(Boolean).join(' ');
- const slug=x=>String(x||'').trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
  const mpTerms=encodeURIComponent(terms).replace(/%20/g,'+');
  const mpUrl='https://www.marktplaats.nl/q/'+mpTerms+'/';
- const asUrl='https://www.autoscout24.nl/lst/'+slug(make)+'/'+slug(model)+(year?'?fregfrom='+encodeURIComponent(year)+'&fregto='+encodeURIComponent(year):'');
- const mobileUrl='https://www.mobile.de/nl/auto/search.html?vc=Car&dam=0&isSearchRequest=true&ms='+encodeURIComponent(make)+'&ref=quickSearch&sb=rel&od=up&fr='+encodeURIComponent(year);
+ const slug=x=>String(x||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+ const asUrl='https://www.autoscout24.nl/lst/'+slug(make)+'/'+slug(model)+(year?'?fregfrom='+year+'&fregto='+year:'');
+ const mobileUrl='https://www.mobile.de/nl/auto/search.html?vc=Car&isSearchRequest=true&ms='+encodeURIComponent(make)+'&ref=quickSearch';
  const urls=[['Marktplaats',mpUrl],['AutoScout24',asUrl],['mobile.de',mobileUrl]];
  const radius=v('marketRadius');
- if(radius==='de'||radius==='eu')urls.push(['Duitsland – mobile.de',mobileUrl]);
- if(radius==='eu')urls.push(['België – 2dehands','https://www.2dehands.be/l/auto-s/?query='+mpTerms]);
+ if(radius==='de'||radius==='eu')urls.push(['Duitsland – mobile.de','https://www.mobile.de/nl/auto/search.html?vc=Car&isSearchRequest=true&ms='+encodeURIComponent(make)]);
+ if(radius==='eu')urls.push(['België – 2dehands','https://www.2dehands.be/l/auto/?query='+mpTerms]);
  $('photoMarketSearchLinks').innerHTML=urls.map(([name,url])=>'<a class="btn secondary" href="'+url+'" target="_blank" rel="noopener">'+esc(name)+' ↗</a>').join(' ');
- $('photoMarketProfile').innerHTML='<b>Zoekprofiel uit RDW</b><br>'+[make,model,year].filter(Boolean).map(x=>esc(String(x))).join(' · ')+'<br><small>De links openen rechtstreeks de zoekpagina van het gekozen platform. Controleer de geselecteerde resultaten op uitvoering en staat.</small>';
+ $('photoMarketProfile').innerHTML='<b>Zoekprofiel uit RDW</b><br>'+[make,model,year].filter(Boolean).map(x=>esc(String(x))).join(' · ')+'<br><small>De platformknoppen openen rechtstreeks de zoekpagina. Zoekterm: merk, type en jaartal.</small>';
 }
 function addMarketAd(){
  const price=Number(v('marketAdPrice')),year=Number(v('marketAdYear')),km=Number(v('marketAdKm')),url=v('marketAdUrl').trim();
  if(!(price>0)){alert('Vul een geldige vraagprijs in.');return}
+ if(year&& (year<1950||year>new Date().getFullYear()+1)){alert('Controleer het bouwjaar.');return}
+ if(km<0){alert('De kilometerstand kan niet negatief zijn.');return}
  if(url&&!/^https?:\/\//i.test(url)){alert('Gebruik een volledige advertentielink die begint met https:// of http://.');return}
- marketAds.push({platform:v('marketAdPlatform'),price,year:year||null,km:km||null,url,notes:v('marketAdNotes')});
+ marketAds.push({platform:v('marketAdPlatform'),price,year:year||null,km:km||null,url,notes:v('marketAdNotes').trim()});
  ['marketAdPrice','marketAdYear','marketAdKm','marketAdUrl','marketAdNotes'].forEach(id=>$(id).value='');renderMarketAds();
 }
 function clearMarketAds(){if(!confirm('Alle vastgelegde vergelijkingsadvertenties wissen?'))return;marketAds=[];renderMarketAds();}
 function renderMarketAds(){
  const el=$('marketComparisonResults');if(!el)return;
  if(!marketAds.length){el.innerHTML='<p class="hint">Nog geen advertenties vastgelegd.</p>';return}
- const prices=marketAds.map(a=>a.price).sort((a,b)=>a-b),avg=prices.reduce((a,b)=>a+b,0)/prices.length;
+ const prices=marketAds.map(a=>a.price).filter(n=>Number.isFinite(n)&&n>0).sort((a,b)=>a-b);
+ if(!prices.length){el.innerHTML='<p class="hint">Er zijn nog geen geldige vraagprijzen.</p>';return}
+ const avg=prices.reduce((a,b)=>a+b,0)/prices.length;
+ const median=prices.length%2?prices[(prices.length-1)/2]:(prices[prices.length/2-1]+prices[prices.length/2])/2;
  const money=n=>n.toLocaleString('nl-NL',{style:'currency',currency:'EUR',maximumFractionDigits:0});
- el.innerHTML='<div class="result"><b>'+marketAds.length+' advertenties</b><br>Laagste: '+money(prices[0])+' · Gemiddelde: '+money(avg)+' · Hoogste: '+money(prices[prices.length-1])+'</div>'+
- '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;margin-top:8px"><thead><tr><th>Platform</th><th>Prijs</th><th>Bouwjaar</th><th>Km</th><th>Advertentie</th><th></th></tr></thead><tbody>'+marketAds.map((a,i)=>'<tr><td>'+escapeMarketHtml(a.platform)+'</td><td>'+money(a.price)+'</td><td>'+(a.year||'–')+'</td><td>'+(a.km?a.km.toLocaleString('nl-NL'):'–')+'</td><td>'+(a.url?'<a target="_blank" rel="noopener" href="'+a.url+'">Open ↗</a>':'–')+'</td><td><button class="secondary" type="button" onclick="removeMarketAd('+i+')">×</button></td></tr>').join('')+'</tbody></table></div>';
+ const escText=x=>escapeMarketHtml(String(x??''));
+ el.innerHTML='<div class="result"><b>'+prices.length+' vergelijkingsadvertenties</b><br>Laagste vraagprijs: '+money(prices[0])+'<br>Gemiddelde vraagprijs: '+money(avg)+'<br><b>Mediaan (minder gevoelig voor uitschieters): '+money(median)+'</b><br>Hoogste vraagprijs: '+money(prices[prices.length-1])+'</div>'+
+ '<div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><table style="width:100%;border-collapse:collapse;margin-top:8px;min-width:510px"><thead><tr><th>Platform</th><th>Prijs</th><th>Bouwjaar</th><th>Km</th><th>Advertentie</th><th></th></tr></thead><tbody>'+marketAds.map((a,i)=>'<tr><td>'+escText(a.platform)+'</td><td>'+money(a.price)+'</td><td>'+(a.year||'–')+'</td><td>'+(a.km?a.km.toLocaleString('nl-NL'):'–')+'</td><td>'+(a.url?'<a target="_blank" rel="noopener" href="'+escText(a.url)+'">Open ↗</a>':'–')+'</td><td><button class="secondary" type="button" onclick="removeMarketAd('+i+')">×</button></td></tr>').join('')+'</tbody></table></div>'+
+ '<p class="hint">Gebruik de mediaan als robuuste indicatie bij uiteenlopende vraagprijzen. Dit blijft een vergelijking van vraagprijzen, geen gerealiseerde verkoopwaarde.</p>';
 }
 function removeMarketAd(i){marketAds.splice(i,1);renderMarketAds();}
 function escapeMarketHtml(x){return String(x||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
