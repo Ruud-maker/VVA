@@ -159,31 +159,29 @@ textarea{min-height:75px}
 <a class="btn secondary" href="#" onclick="market('autoscout24.nl');return false">AutoScout24 ↗</a><a class="btn secondary" href="#" onclick="market('marktplaats.nl');return false">Marktplaats ↗</a><a class="btn secondary" href="#" onclick="market('mobile.de');return false">mobile.de ↗</a>
 </div><p class="hint">Zoeklinks openen vergelijkbare advertenties. Advertentiegegevens worden niet automatisch ingelezen.</p>
 <div class="panel card" id="photoMarketPanel">
- <div class="cardhead">📊 Marktvergelijking op basis van RDW</div>
+ <div class="cardhead">📊 Vergelijkbare occasions op basis van RDW</div>
  <div class="cardbody">
-  <p class="hint">VVA neemt de beschikbare voertuiggegevens rechtstreeks over uit de RDW-opvraag. Je hoeft merk, model, bouwjaar en brandstof niet opnieuw in te voeren.</p>
-  <div class="result" id="photoMarketProfile" style="margin-top:10px">Voer eerst een kenteken in en haal de RDW-gegevens op. Het voertuigprofiel verschijnt hier automatisch.</div>
-  <div class="formgrid" style="margin-top:12px">
-   <div><label for="marketRadius">Zoekgebied</label><select id="marketRadius"><option value="nl">Nederland</option><option value="de">Nederland + Duitsland</option><option value="eu">Nederland + Duitsland + België</option></select></div>
-  </div>
-  <div class="actions">
-   <button type="button" onclick="preparePhotoMarketSearch()">🔎 Zoek vergelijkbare occasions</button>
+  <p class="hint">Voer bovenaan alleen het kenteken in. VVA gebruikt daarna automatisch het merk, type en bouwjaar uit de RDW-gegevens.</p>
+  <div class="result" id="photoMarketProfile" style="margin-top:10px">Na de RDW-kentekenopvraag verschijnt hier het voertuig waarmee we gaan vergelijken.</div>
+  <div class="actions" style="margin-top:12px">
+   <button type="button" onclick="preparePhotoMarketSearch()">🔎 Zoek dezelfde auto op occasionwebsites</button>
   </div>
   <div id="photoMarketSearchLinks" class="marketlinks" style="margin-top:10px"></div>
-  <div class="divider" style="margin:14px 0;border-top:1px solid var(--line)"></div>
-  <b>Vergelijkingsadvertenties vastleggen</b>
-  <p class="hint">Open een zoekopdracht, selecteer advertenties die qua uitvoering en staat vergelijkbaar zijn en leg de vraagprijs vast. VVA berekent daarna het prijsbeeld.</p>
-  <div class="formgrid">
-   <div><label for="marketAdPlatform">Platform</label><select id="marketAdPlatform"><option>AutoScout24</option><option>Marktplaats</option><option>mobile.de</option><option>Overig</option></select></div>
-   <div><label for="marketAdPrice">Vraagprijs (€)</label><input id="marketAdPrice" type="number" min="0" step="1" placeholder="Bijv. 24950"/></div>
-   <div><label for="marketAdYear">Bouwjaar</label><input id="marketAdYear" type="number" min="1950" placeholder="2022"/></div>
-   <div><label for="marketAdKm">Kilometerstand</label><input id="marketAdKm" type="number" min="0" placeholder="45000"/></div>
-   <div style="grid-column:1/-1"><label for="marketAdUrl">Advertentielink</label><input id="marketAdUrl" type="url" placeholder="https://..."/></div>
-   <div style="grid-column:1/-1"><label for="marketAdNotes">Uitvoering / opmerkingen</label><input id="marketAdNotes" placeholder="Uitvoering, brandstof, opties, staat..."/></div>
-  </div>
-  <div class="actions"><button type="button" onclick="addMarketAd()">+ Advertentie toevoegen</button><button type="button" class="secondary" onclick="clearMarketAds()">Vergelijking leegmaken</button></div>
-  <div id="marketComparisonResults" style="margin-top:12px"></div>
-  <p class="hint">De marktindicatie is gebaseerd op door jou gecontroleerde vraagprijzen, niet op gerealiseerde verkoopprijzen. Vergelijk voertuigen met voldoende overeenkomende uitvoering, bouwjaar, kilometerstand en staat.</p>
+  <p class="hint" style="margin-top:10px">De zoekopdrachten gebruiken exact het RDW-merk, de RDW-handelsbenaming en het bouwjaar. De websites tonen zelf de actuele advertenties en vraagprijzen. VVA leest die prijzen niet automatisch uit; daarvoor zijn officiële gegevenskoppelingen of toegestane advertentie-API's nodig. Zo voorkomen we onjuiste of verzonnen marktprijzen.</p>
+  <details style="margin-top:12px">
+   <summary><b>Handmatig prijzen vergelijken (optioneel)</b></summary>
+   <p class="hint">Je kunt hier nog steeds zelf gecontroleerde advertenties toevoegen. Dit is niet nodig om de zoeklinks te gebruiken.</p>
+   <div class="formgrid">
+    <div><label for="marketAdPlatform">Platform</label><select id="marketAdPlatform"><option>AutoScout24</option><option>Marktplaats</option><option>mobile.de</option><option>Overig</option></select></div>
+    <div><label for="marketAdPrice">Vraagprijs (€)</label><input id="marketAdPrice" type="number" min="0" step="1" placeholder="Bijv. 24950"/></div>
+    <div><label for="marketAdYear">Bouwjaar</label><input id="marketAdYear" type="number" min="1950" placeholder="2022"/></div>
+    <div><label for="marketAdKm">Kilometerstand</label><input id="marketAdKm" type="number" min="0" placeholder="45000"/></div>
+    <div style="grid-column:1/-1"><label for="marketAdUrl">Advertentielink</label><input id="marketAdUrl" type="url" placeholder="https://..."/></div>
+    <div style="grid-column:1/-1"><label for="marketAdNotes">Uitvoering / opmerkingen</label><input id="marketAdNotes" placeholder="Uitvoering, brandstof, opties, staat..."/></div>
+   </div>
+   <div class="actions"><button type="button" onclick="addMarketAd()">+ Advertentie toevoegen</button><button type="button" class="secondary" onclick="clearMarketAds()">Vergelijking leegmaken</button></div>
+   <div id="marketComparisonResults" style="margin-top:12px"></div>
+  </details>
  </div>
 </div>
 </div></div>
@@ -1242,7 +1240,7 @@ function syncMarketProfile(){
  if(!el)return;
  if(!make&&!model){el.textContent='Voer eerst een kenteken in en haal de RDW-gegevens op. Het voertuigprofiel verschijnt hier automatisch.';return}
  const parts=[make,model,year].filter(Boolean);
- el.innerHTML='<b>RDW-voertuigprofiel</b><br>'+parts.map(x=>esc(String(x))).join(' · ');
+ el.innerHTML='<b>Voertuig uit RDW</b><br>'+parts.map(x=>esc(String(x))).join(' · ')+'<br><small>Deze gegevens worden gebruikt voor de zoekopdracht naar vergelijkbare auto’s.</small>';
 }
 function preparePhotoMarketSearch(){
  syncMarketProfile();
@@ -1260,7 +1258,7 @@ function preparePhotoMarketSearch(){
  if(radius==='de'||radius==='eu')urls.push(['Duitsland – mobile.de','https://www.mobile.de/nl/auto/search.html?vc=Car&isSearchRequest=true&ms='+encodeURIComponent(make)]);
  if(radius==='eu')urls.push(['België – 2dehands','https://www.2dehands.be/l/auto/?query='+mpTerms]);
  $('photoMarketSearchLinks').innerHTML=urls.map(([name,url])=>'<a class="btn secondary" href="'+url+'" target="_blank" rel="noopener">'+esc(name)+' ↗</a>').join(' ');
- $('photoMarketProfile').innerHTML='<b>Zoekprofiel uit RDW</b><br>'+[make,model,year].filter(Boolean).map(x=>esc(String(x))).join(' · ')+'<br><small>De platformknoppen openen rechtstreeks de zoekpagina. Zoekterm: merk, type en jaartal.</small>';
+ $('photoMarketProfile').innerHTML='<b>Zoekopdracht gebaseerd op RDW</b><br>'+[make,model,year].filter(Boolean).map(x=>esc(String(x))).join(' · ')+'<br><small>Dezelfde combinatie van merk, type en bouwjaar wordt op de occasionwebsites gezocht.</small>';
 }
 function addMarketAd(){
  const price=Number(v('marketAdPrice')),year=Number(v('marketAdYear')),km=Number(v('marketAdKm')),url=v('marketAdUrl').trim();
