@@ -1351,29 +1351,1190 @@ function escapeMarketHtml(x){return String(x||'').replace(/[&<>"']/g,c=>({'&':'&
 function market(site){const q=[v('make'),v('model'),(v('first')||'').slice(0,4),'occasion'].filter(Boolean).join(' ');if(!q){alert('Vul eerst merk en model in of haal RDW-gegevens op.');return}window.open('https://www.google.com/search?q='+encodeURIComponent(q+' site:'+site),'_blank','noopener')}
 // EV-specificaties: ingebouwde OpenEV Data record + optionele lokale dataset.
 // Geen browser-call naar een externe API (voorkomt CORS-problemen op iPhone/Safari).
-const OPEN_EV_BUILTIN = [{
- make:{name:"Volvo"}, model:{name:"EX30"}, year:2024,
- trim:{slug:"base",name:"Base"},
- variant:{slug:"69kwh",name:"69 kWh"},
- powertrain:{drivetrain:"rwd",system_power_kw:200,system_torque_nm:343},
- battery:{chemistry:"nmc",pack_capacity_kwh_gross:69.0,pack_capacity_kwh_net:66.0,thermal_management:"liquid"},
- charging:{ac:{max_power_kw:11.0,phases:3},dc:{max_power_kw:153,architecture_voltage_class:"400v"}},
- range:{rated:[{cycle:"wltp",range_km:480}]},
- performance:{acceleration_0_100_kmh_s:5.7,top_speed_kmh:180},
- weights:{curb_weight_kg:1900},
- sources:[{type:"oem",title:"Volvo EX30 69 kWh Official Specifications 2024",url:"https://www.volvocars.com/intl/v/cars/ex30"}]
-},{
- make:{name:"Tesla"}, model:{name:"Model 3"}, year:2025,
- trim:{slug:"rwd-highland",name:"RWD Highland"},
- variant:{slug:"h6mr",name:"H6MR · CATL 6M"},
- powertrain:{drivetrain:"rwd",system_power_kw:208,system_torque_nm:420},
- battery:{chemistry:"LFP",pack_capacity_kwh_gross:64.0,pack_capacity_kwh_net:60.0,thermal_management:"liquid"},
- charging:{ac:{max_power_kw:11.0,phases:3},dc:{max_power_kw:175,architecture_voltage_class:"400v"}},
- range:{rated:[{cycle:"wltp",range_km:520}]},
- efficiency:{wltp:{kwh_per_100km:13.8}},
- performance:{acceleration_0_100_kmh_s:6.1,top_speed_kmh:201},
- sources:[{type:"database",title:"EV Database – Tesla Model 3 RWD Highland CATL 6M (May–December 2025)",url:"https://ev-database.org/nl/auto/3186/Tesla-Model-3-RWD"}]
-}];
+const OPEN_EV_BUILTIN = [
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EC40"
+    },
+    "aliases": [
+      "C40 Recharge"
+    ],
+    "year": 2023,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "single-motor",
+      "name": "Single Motor"
+    },
+    "powertrain": {
+      "drivetrain": "fwd",
+      "system_power_kw": 175
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 78,
+      "pack_capacity_kwh_net": 69
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 150
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 420
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EC40"
+    },
+    "aliases": [
+      "C40 Recharge"
+    ],
+    "year": 2023,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "twin-motor",
+      "name": "Twin Motor"
+    },
+    "powertrain": {
+      "drivetrain": "awd",
+      "system_power_kw": 300
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 78,
+      "pack_capacity_kwh_net": 69
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 150
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 413
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EC40"
+    },
+    "aliases": [
+      "C40 Recharge"
+    ],
+    "year": 2024,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "single-motor",
+      "name": "Single Motor"
+    },
+    "powertrain": {
+      "drivetrain": "fwd",
+      "system_power_kw": 175
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 78,
+      "pack_capacity_kwh_net": 69
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 150
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 420
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EC40"
+    },
+    "aliases": [
+      "C40 Recharge"
+    ],
+    "year": 2025,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "single-motor",
+      "name": "Single Motor"
+    },
+    "powertrain": {
+      "drivetrain": "fwd",
+      "system_power_kw": 175
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 78,
+      "pack_capacity_kwh_net": 69
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 150
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 420
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EC40"
+    },
+    "aliases": [
+      "C40 Recharge"
+    ],
+    "year": 2025,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "twin-motor",
+      "name": "Twin Motor"
+    },
+    "powertrain": {
+      "drivetrain": "awd",
+      "system_power_kw": 300
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 78,
+      "pack_capacity_kwh_net": 69
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 150
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 413
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EX30"
+    },
+    "aliases": [],
+    "year": 2023,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "single-motor",
+      "name": "Single Motor"
+    },
+    "powertrain": {
+      "drivetrain": "rwd",
+      "system_power_kw": 200
+    },
+    "battery": {
+      "chemistry": "lfp",
+      "pack_capacity_kwh_gross": 51,
+      "pack_capacity_kwh_net": 49
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 153
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 344
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EX30"
+    },
+    "aliases": [],
+    "year": 2023,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "single-motor-extended-range",
+      "name": "Single Motor Extended Range"
+    },
+    "powertrain": {
+      "drivetrain": "rwd",
+      "system_power_kw": 200
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 69,
+      "pack_capacity_kwh_net": 66
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 153
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 480
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EX30"
+    },
+    "aliases": [],
+    "year": 2024,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "single-motor",
+      "name": "Single Motor"
+    },
+    "powertrain": {
+      "drivetrain": "rwd",
+      "system_power_kw": 200
+    },
+    "battery": {
+      "chemistry": "lfp",
+      "pack_capacity_kwh_gross": 51,
+      "pack_capacity_kwh_net": 49
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 153
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 344
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EX30"
+    },
+    "aliases": [],
+    "year": 2024,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "single-motor-extended-range",
+      "name": "Single Motor Extended Range"
+    },
+    "powertrain": {
+      "drivetrain": "rwd",
+      "system_power_kw": 200
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 69,
+      "pack_capacity_kwh_net": 66
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 153
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 480
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EX30"
+    },
+    "aliases": [],
+    "year": 2024,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "twin-motor",
+      "name": "Twin Motor"
+    },
+    "powertrain": {
+      "drivetrain": "awd",
+      "system_power_kw": 315
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 69,
+      "pack_capacity_kwh_net": 66
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 153
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 460
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EX30"
+    },
+    "aliases": [],
+    "year": 2024,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "twin-motor-performance",
+      "name": "Twin Motor Performance"
+    },
+    "powertrain": {
+      "drivetrain": "awd",
+      "system_power_kw": 315
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 69,
+      "pack_capacity_kwh_net": 66
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 153
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 460
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EX30"
+    },
+    "aliases": [],
+    "year": 2025,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "single-motor",
+      "name": "Single Motor"
+    },
+    "powertrain": {
+      "drivetrain": "rwd",
+      "system_power_kw": 200
+    },
+    "battery": {
+      "chemistry": "lfp",
+      "pack_capacity_kwh_gross": 51,
+      "pack_capacity_kwh_net": 49
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 153
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 344
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EX30"
+    },
+    "aliases": [],
+    "year": 2025,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "single-motor-extended-range",
+      "name": "Single Motor Extended Range"
+    },
+    "powertrain": {
+      "drivetrain": "rwd",
+      "system_power_kw": 200
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 69,
+      "pack_capacity_kwh_net": 66
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 153
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 480
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EX30"
+    },
+    "aliases": [],
+    "year": 2025,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "twin-motor",
+      "name": "Twin Motor"
+    },
+    "powertrain": {
+      "drivetrain": "awd",
+      "system_power_kw": 315
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 69,
+      "pack_capacity_kwh_net": 66
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 153
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 460
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EX30"
+    },
+    "aliases": [],
+    "year": 2025,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "twin-motor-performance",
+      "name": "Twin Motor Performance"
+    },
+    "powertrain": {
+      "drivetrain": "awd",
+      "system_power_kw": 315
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 69,
+      "pack_capacity_kwh_net": 66
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 153
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 460
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EX40"
+    },
+    "aliases": [
+      "XC40 Recharge"
+    ],
+    "year": 2023,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "single-motor",
+      "name": "Single Motor"
+    },
+    "powertrain": {
+      "drivetrain": "fwd",
+      "system_power_kw": 175
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 78,
+      "pack_capacity_kwh_net": 69
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 150
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 425
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EX40"
+    },
+    "aliases": [
+      "XC40 Recharge"
+    ],
+    "year": 2023,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "twin-motor",
+      "name": "Twin Motor"
+    },
+    "powertrain": {
+      "drivetrain": "awd",
+      "system_power_kw": 300
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 78,
+      "pack_capacity_kwh_net": 69
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 150
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 418
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EX40"
+    },
+    "aliases": [
+      "XC40 Recharge"
+    ],
+    "year": 2024,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "single-motor",
+      "name": "Single Motor"
+    },
+    "powertrain": {
+      "drivetrain": "fwd",
+      "system_power_kw": 175
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 78,
+      "pack_capacity_kwh_net": 69
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 150
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 425
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EX40"
+    },
+    "aliases": [
+      "XC40 Recharge"
+    ],
+    "year": 2025,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "single-motor",
+      "name": "Single Motor"
+    },
+    "powertrain": {
+      "drivetrain": "fwd",
+      "system_power_kw": 175
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 78,
+      "pack_capacity_kwh_net": 69
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 150
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 425
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EX40"
+    },
+    "aliases": [
+      "XC40 Recharge"
+    ],
+    "year": 2025,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "twin-motor",
+      "name": "Twin Motor"
+    },
+    "powertrain": {
+      "drivetrain": "awd",
+      "system_power_kw": 300
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 78,
+      "pack_capacity_kwh_net": 69
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 150
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 418
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EX90"
+    },
+    "aliases": [],
+    "year": 2024,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "base-awd",
+      "name": "Base AWD"
+    },
+    "powertrain": {
+      "drivetrain": "awd",
+      "system_power_kw": 380
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 111,
+      "pack_capacity_kwh_net": 107
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 250
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 600
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EX90"
+    },
+    "aliases": [],
+    "year": 2025,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "base-awd",
+      "name": "Base AWD"
+    },
+    "powertrain": {
+      "drivetrain": "awd",
+      "system_power_kw": 380
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 111,
+      "pack_capacity_kwh_net": 107
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 250
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 600
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Tesla"
+    },
+    "model": {
+      "name": "Model 3"
+    },
+    "year": 2025,
+    "trim": {
+      "slug": "rwd-highland",
+      "name": "RWD Highland"
+    },
+    "variant": {
+      "slug": "h6mr",
+      "name": "H6MR · CATL 6M"
+    },
+    "powertrain": {
+      "drivetrain": "rwd",
+      "system_power_kw": 208,
+      "system_torque_nm": 420
+    },
+    "battery": {
+      "chemistry": "LFP",
+      "pack_capacity_kwh_gross": 64.0,
+      "pack_capacity_kwh_net": 60.0,
+      "thermal_management": "liquid"
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11.0,
+        "phases": 3
+      },
+      "dc": {
+        "max_power_kw": 175,
+        "architecture_voltage_class": "400v"
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 520
+        }
+      ]
+    },
+    "efficiency": {
+      "wltp": {
+        "kwh_per_100km": 13.8
+      }
+    },
+    "performance": {
+      "acceleration_0_100_kmh_s": 6.1,
+      "top_speed_kmh": 201
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "EV Database – Tesla Model 3 RWD Highland CATL 6M (May–December 2025)",
+        "url": "https://ev-database.org/nl/auto/3186/Tesla-Model-3-RWD"
+      }
+    ]
+  }
+];
 async function loadOpenEvDataset(){
  const cacheKey='vva_open_ev_local_v2',ttl=7*24*60*60*1000;
  try{
@@ -1396,6 +2557,7 @@ function evFirstNumber(...values){for(const x of values){if(x===undefined||x===n
 async function lookupEvSpecsFromDataset(){
  const status=$('evSpecLookupStatus');if(!status)return;
  const make=v('make'),model=v('model'),year=Number(String(v('first')||'').slice(0,4)),fuel=evNorm(v('fuel'));
+ const rdwVariant=evNorm(v('vehicleType')),rdwRange=evFirstNumber(v('range')),rdwPower=evFirstNumber(v('epower'));
  if(!make||!model||!year){status.textContent='EV-specificaties niet gezocht: RDW heeft onvoldoende merk-, model- of bouwjaargegevens geleverd.';return;}
  if(!/(elektr|electric|battery|accu|plug.?in|phev)/.test(fuel)){status.textContent='RDW-profiel duidt niet op een EV of plug-inhybride. Geen EV-specificaties ingevuld.';return;}
  status.textContent='EV-specificaties worden gezocht op basis van het RDW-kentekenprofiel…';
@@ -1404,38 +2566,46 @@ async function lookupEvSpecsFromDataset(){
   const candidates=rows.map(r=>{
    const brand=evNorm(r.make?.name||r.brand?.name||r.brand||r.make||'');
    const md=evNorm(r.model?.name||r.model_name||r.model||'');
+   const aliases=(Array.isArray(r.aliases)?r.aliases:[]).map(evNorm);
    const variant=evNorm([r.variant?.name,r.variant?.slug,r.trim?.name,r.trim?.slug].filter(Boolean).join(' '));
-   const rdwVariant=evNorm(v('vehicleType'));
    const y=Number(r.year||r.model_year||0);let score=0;
    if(brand===m)score+=6;else if(brand&&m&&(brand.includes(m)||m.includes(brand)))score+=2;
-   if(md===mo)score+=12;else if(md&&mo&&(md.includes(mo)||mo.includes(md)))score+=7;
+   if(md===mo||aliases.includes(mo))score+=12;
+   else if(md&&mo&&(md.includes(mo)||mo.includes(md)||aliases.some(a=>a&&(a.includes(mo)||mo.includes(a)))))score+=7;
    else score+=mo.split(' ').filter(w=>w.length>1&&(md+' '+variant).includes(w)).length*2;
    if(y===year)score+=4;else if(y&&Math.abs(y-year)===1)score+=1;
-   if(rdwVariant&&variant&&rdwVariant.includes(variant.split(' ')[0]))score+=8;
-   if(rdwVariant.includes('h6mr')&&variant.includes('h6mr'))score+=30;
+   if(rdwVariant&&variant){
+    const words=variant.split(' ').filter(w=>w.length>2);
+    score+=words.filter(w=>rdwVariant.includes(w)).length*6;
+    if(rdwVariant.includes('h6mr')&&variant.includes('h6mr'))score+=30;
+   }
+   const wr=Array.isArray(r.range?.rated)?r.range.rated.find(x=>String(x.cycle||'').toLowerCase()==='wltp'):null;
+   const candidateRange=evFirstNumber(wr?.range_km);
+   const candidatePower=evFirstNumber(r.powertrain?.system_power_kw);
+   if(rdwRange&&candidateRange){const delta=Math.abs(rdwRange-candidateRange);if(delta<=15)score+=10;else if(delta<=35)score+=4;}
+   if(rdwPower&&candidatePower){const delta=Math.abs(rdwPower-candidatePower)/candidatePower;if(delta<=0.08)score+=8;else if(delta<=0.18)score+=3;}
    return {r,score,variant,y};
   }).filter(x=>x.score>=16).sort((a,b)=>b.score-a.score);
-  if(!candidates.length){status.textContent='Geen voldoende betrouwbare EV-modelmatch voor '+make+' '+model+' '+year+'. Er worden geen accugegevens gegokt. Vul de specificaties aan met fabrikantdocumentatie.';return;}
-  const {r,score,variant}=candidates[0];
+  if(!candidates.length){status.textContent='Geen voldoende betrouwbare EV-modelmatch voor '+make+' '+model+' '+year+'. Er worden geen accugegevens gegokt.';return;}
+  const topScore=candidates[0].score,top=candidates.filter(x=>x.score===topScore);
+  const signatures=[...new Set(top.map(x=>{
+   const r=x.r,w=r.range?.rated?.find(y=>String(y.cycle||'').toLowerCase()==='wltp');
+   return [r.battery?.pack_capacity_kwh_gross,r.battery?.pack_capacity_kwh_net,w?.range_km,r.charging?.ac?.max_power_kw,r.charging?.dc?.max_power_kw,r.powertrain?.system_power_kw,r.powertrain?.drivetrain].join('|');
+  }))];
+  if(signatures.length>1){status.textContent='Meerdere Volvo-uitvoeringen passen bij de RDW-gegevens. Controleer RDW type/variant/uitvoering en WLTP-actieradius. Er worden geen mogelijk verkeerde accugegevens ingevuld.';return;}
+  const {r,variant}=top[0];
   const wltp=Array.isArray(r.range?.rated)?r.range.rated.find(x=>String(x.cycle||'').toLowerCase()==='wltp'):null;
   const gross=evFirstNumber(r.battery?.pack_capacity_kwh_gross,r.battery?.capacity_gross_kwh);
   const net=evFirstNumber(r.battery?.pack_capacity_kwh_net,r.battery?.capacity_net_kwh,r.battery?.capacity_kwh);
-  const range=evFirstNumber(wltp?.range_km,r.range?.wltp?.range_km,r.range_wltp_km);
-  const ac=evFirstNumber(r.charging?.ac?.max_power_kw,r.charging?.ac?.power_kw,r.charging?.ac_power_kw);
-  const dc=evFirstNumber(r.charging?.dc?.max_power_kw,r.charging?.dc?.power_kw,r.charging?.dc_power_kw);
-  const power=evFirstNumber(r.powertrain?.system_power_kw);
-  const efficiency=evFirstNumber(r.efficiency?.wltp?.kwh_per_100km,r.consumption?.wltp_kwh_100km);
+  const range=evFirstNumber(wltp?.range_km),ac=evFirstNumber(r.charging?.ac?.max_power_kw),dc=evFirstNumber(r.charging?.dc?.max_power_kw);
+  const power=evFirstNumber(r.powertrain?.system_power_kw),eff=evFirstNumber(r.efficiency?.wltp?.kwh_per_100km,r.consumption?.wltp_kwh_100km);
   const put=(id,value)=>{if(value&&$(id)&&!v(id))$(id).value=value;};
-  put('evGrossKwh',gross);put('evReferenceKwh',net||gross);
-  put('evWltp',range);put('evAcPower',ac);put('evDcPower',dc);
-  put('evMotorPower',power);put('evConsumption',efficiency);
-  const filled=[gross?'bruto accucapaciteit':'',net?'netto/bruikbare accucapaciteit':'',range?'WLTP-actieradius':'',ac?'AC-laadvermogen':'',dc?'DC-laadvermogen':'',power?'motorvermogen':''].filter(Boolean);
-  status.innerHTML='<b>EV-modelgegevens gevonden</b><br>'+escapeMarketHtml(make)+' '+escapeMarketHtml(model)+(variant?' · '+escapeMarketHtml(variant):'')+' ('+year+')<br>Automatisch aangevuld: '+(filled.length?filled.join(', '):'geen specificaties beschikbaar')+'.<br><small>Bron: OpenEV Data / fabrikantgegevens. Dit zijn modelwaarden, geen actuele accutest. Matchscore '+score+'.</small>';
-  const sourceName=(r.sources&&r.sources[0]&&r.sources[0].title||'').includes('EV Database')?'EV Database – modelspecificaties':'OpenEV Data – modelspecificaties';
-  const sourceOption=[...$('evTestSource').options].find(o=>o.value===sourceName);
-  if(sourceOption&&!$('evTestSource').value)$('evTestSource').value=sourceOption.value;
-  const chemistry=r.battery?.chemistry||'niet bekend';
-  if(!$('evNotes').value)$('evNotes').value='Modelvariant: '+(variant||'niet gespecificeerd')+'. Batterijchemie: '+chemistry+'. Bruto/nominale capaciteit: '+(gross?gross+' kWh':'niet beschikbaar')+'; netto/bruikbare capaciteit: '+(net?net+' kWh':'niet beschikbaar')+'. WLTP en laadvermogens zijn modelwaarden; geen actuele batterijmeting. Bron: '+(r.sources&&r.sources[0]?r.sources[0].title:'modelspecificatiedatabase')+'.';
+  put('evGrossKwh',gross);put('evReferenceKwh',net||gross);put('evWltp',range);put('evAcPower',ac);put('evDcPower',dc);put('evMotorPower',power);put('evConsumption',eff);
+  const chem=r.battery?.chemistry?String(r.battery.chemistry).toUpperCase():'niet gespecificeerd';
+  const filled=[gross?'bruto accucapaciteit':'',net?'netto/bruikbare capaciteit':'',range?'WLTP-actieradius':'',ac?'AC-laadvermogen':'',dc?'DC-laadvermogen':'',power?'motorvermogen':''].filter(Boolean);
+  status.innerHTML='<b>EV-modelgegevens gevonden</b><br>'+escapeMarketHtml(make)+' '+escapeMarketHtml(model)+(variant?' · '+escapeMarketHtml(variant):'')+' ('+year+')<br>Automatisch aangevuld: '+filled.join(', ')+'.<br><small>Accutype: '+escapeMarketHtml(chem)+'. Bron: OpenEV Data. Fabrieks-/modelwaarden, geen actuele accutest.</small>';
+  const source=$('evTestSource');if(source){const opt=[...source.options].find(o=>o.value==='OpenEV Data – modelspecificaties');if(opt&&!source.value)source.value=opt.value;}
+  if(!$('evNotes').value)$('evNotes').value='OpenEV Data modelwaarden. Accutype: '+chem+'; bruto capaciteit '+(gross?gross+' kWh':'niet beschikbaar')+'; netto/bruikbare capaciteit '+(net?net+' kWh':'niet beschikbaar')+'. Geen actuele batterijmeting.';
  }catch(error){status.textContent='EV-specificaties konden niet worden geladen. RDW-gegevens blijven behouden. '+(error&&error.message?error.message:'Onbekende fout');}
 }
 
