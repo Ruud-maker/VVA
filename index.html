@@ -1213,30 +1213,31 @@ function calcImport(){const price=n('importPrice'),freight=n('freight'),rate=n('
 // Foto-naar-marktvergelijking: foto blijft lokaal op het apparaat; advertenties worden bewust handmatig gecontroleerd.
 let marketAds=[];
 function syncMarketProfile(){
- const make=v('make'),model=v('model'),first=v('first'),fuel=v('fuel'),body=v('body'),category=v('category'),variant=v('vehicleType');
- const parts=[make,model,variant,first?('Eerste toelating '+first):'',fuel,body,category].filter(Boolean);
+ const make=v('make'),model=v('model'),first=v('first');
+ const year=first?String(first).slice(0,4):'';
  const el=$('photoMarketProfile');
  if(!el)return;
  if(!make&&!model){el.textContent='Voer eerst een kenteken in en haal de RDW-gegevens op. Het voertuigprofiel verschijnt hier automatisch.';return}
+ const parts=[make,model,year].filter(Boolean);
  el.innerHTML='<b>RDW-voertuigprofiel</b><br>'+parts.map(x=>esc(String(x))).join(' · ');
 }
 function preparePhotoMarketSearch(){
  syncMarketProfile();
  const make=v('make'),model=v('model');
  if(!make||!model){alert('Haal eerst de voertuiggegevens op via RDW.');return}
- const first=v('first'),year=first?first.slice(-4):'';
- const fuel=v('fuel'),body=v('body'),variant=v('vehicleType'),category=v('category');
- const terms=[make,model,variant,year,fuel,body,category,'occasion'].filter(Boolean).join(' ');
+ const first=v('first'),year=first?String(first).slice(0,4):'';
+ const terms=[make,model,year].filter(Boolean).join(' ');
+ const slug=x=>String(x||'').trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+ const mpTerms=encodeURIComponent(terms).replace(/%20/g,'+');
+ const mpUrl='https://www.marktplaats.nl/q/'+mpTerms+'/';
+ const asUrl='https://www.autoscout24.nl/lst/'+slug(make)+'/'+slug(model)+(year?'?fregfrom='+encodeURIComponent(year)+'&fregto='+encodeURIComponent(year):'');
+ const mobileUrl='https://www.mobile.de/nl/auto/search.html?vc=Car&dam=0&isSearchRequest=true&ms='+encodeURIComponent(make)+'&ref=quickSearch&sb=rel&od=up&fr='+encodeURIComponent(year);
+ const urls=[['Marktplaats',mpUrl],['AutoScout24',asUrl],['mobile.de',mobileUrl]];
  const radius=v('marketRadius');
- const urls=[
-  ['AutoScout24','https://www.google.com/search?q='+encodeURIComponent(terms+' site:autoscout24.nl')],
-  ['Marktplaats','https://www.google.com/search?q='+encodeURIComponent(terms+' site:marktplaats.nl')],
-  ['mobile.de','https://www.google.com/search?q='+encodeURIComponent(terms+' site:mobile.de')]
- ];
- if(radius==='de'||radius==='eu')urls.push(['Duitsland – extra zoekresultaten','https://www.google.com/search?q='+encodeURIComponent(terms+' gebrauchtwagen site:mobile.de')]);
- if(radius==='eu')urls.push(['België – extra zoekresultaten','https://www.google.com/search?q='+encodeURIComponent(terms+' tweedehands auto site:2dehands.be')]);
+ if(radius==='de'||radius==='eu')urls.push(['Duitsland – mobile.de',mobileUrl]);
+ if(radius==='eu')urls.push(['België – 2dehands','https://www.2dehands.be/l/auto-s/?query='+mpTerms]);
  $('photoMarketSearchLinks').innerHTML=urls.map(([name,url])=>'<a class="btn secondary" href="'+url+'" target="_blank" rel="noopener">'+esc(name)+' ↗</a>').join(' ');
- $('photoMarketProfile').innerHTML='<b>Zoekprofiel uit RDW</b><br>'+[make,model,variant,year,fuel,body,category].filter(Boolean).map(x=>esc(String(x))).join(' · ')+'<br><small>De zoekopdrachten zijn gebaseerd op de beschikbare RDW-gegevens. Controleer zelf of de advertenties dezelfde uitvoering hebben.</small>';
+ $('photoMarketProfile').innerHTML='<b>Zoekprofiel uit RDW</b><br>'+[make,model,year].filter(Boolean).map(x=>esc(String(x))).join(' · ')+'<br><small>De links openen rechtstreeks de zoekpagina van het gekozen platform. Controleer de geselecteerde resultaten op uitvoering en staat.</small>';
 }
 function addMarketAd(){
  const price=Number(v('marketAdPrice')),year=Number(v('marketAdYear')),km=Number(v('marketAdKm')),url=v('marketAdUrl').trim();
