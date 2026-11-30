@@ -748,28 +748,39 @@ async function updateVehiclePhoto(){
 let rdwLookupSequence=0;
 
 async function fetchRdwJsonWithFallback(url){
- const attempts=[
-  {name:'RDW Open Data',url,tries:2},
-  {name:'RDW via alternatieve CORS-route',url:'https://proxy.cors.dev/'+url,tries:1}
- ];
+ const parsed=new URL(url);
+ const dataset=(parsed.pathname.match(/\/resource\/([a-z0-9-]+)\.json$/i)||[])[1];
+ const plate=parsed.searchParams.get('kenteken')||cleanPlate(v('plate'));
+ if(!dataset||!plate)throw Error('RDW-opvraag bevat geen geldige dataset of kenteken.');
+ const workerUrl='https://vva-ai-kenteken.vangompelruud.workers.dev/rdw?dataset='+encodeURIComponent(dataset)+'&kenteken='+encodeURIComponent(plate);
  let lastError=null;
- for(const attempt of attempts){
-  for(let n=0;n<attempt.tries;n++){
-   try{
-    const controller=new AbortController();
-    const timer=setTimeout(()=>controller.abort(),20000);
-    let response;
-    try{
-     response=await fetch(attempt.url,{method:'GET',cache:'no-store',credentials:'omit',signal:controller.signal,headers:{'Accept':'application/json'}});
-    }finally{clearTimeout(timer);}
-    if(!response.ok)throw Error(attempt.name+' HTTP '+response.status);
-    const data=await response.json();
-    if(!Array.isArray(data))throw Error(attempt.name+' gaf geen JSON-lijst terug');
-    return {data,source:attempt.name};
-   }catch(err){lastError=err;}
-  }
- }
- throw Error('RDW-opvraging mislukt. Controleer het kenteken of probeer later opnieuw. Technische melding: '+(lastError?.message||'onbekende fout'));
+ // Eerst via de beveiligde VVA Worker: hiermee vermijden we CORS-problemen op iPhone/Safari.
+ try{
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),20000);
+  let response;
+  try{
+   response=await fetch(workerUrl,{method:'GET',cache:'no-store',credentials:'omit',signal:controller.signal,headers:{'Accept':'application/json'}});
+  }finally{clearTimeout(timer);}
+  const payload=await response.json().catch(()=>({}));
+  if(!response.ok)throw Error(payload.error||('VVA RDW-koppeling HTTP '+response.status));
+  if(!Array.isArray(payload.data))throw Error('VVA RDW-koppeling gaf geen geldige gegevenslijst terug.');
+  return {data:payload.data,source:'RDW via beveiligde VVA-koppeling'};
+ }catch(err){lastError=err;}
+ // Terugval: rechtstreeks naar de officiële openbare RDW-API.
+ try{
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),20000);
+  let response;
+  try{
+   response=await fetch(url,{method:'GET',cache:'no-store',credentials:'omit',signal:controller.signal,headers:{'Accept':'application/json'}});
+  }finally{clearTimeout(timer);}
+  if(!response.ok)throw Error('RDW Open Data HTTP '+response.status);
+  const data=await response.json();
+  if(!Array.isArray(data))throw Error('RDW gaf geen JSON-lijst terug.');
+  return {data,source:'RDW Open Data rechtstreeks'};
+ }catch(err){lastError=err;}
+ throw Error('RDW-opvraging mislukt. Controleer of de VVA Cloudflare Worker is bijgewerkt en probeer opnieuw. Technische melding: '+(lastError?.message||'onbekende fout'));
 }
 
 async function lookupRDW(){
@@ -777,7 +788,7 @@ async function lookupRDW(){
  const plate=cleanPlate(v('plate'));
  if(!plate){$('status').textContent='Vul eerst een kenteken in.';return}
  $('plate').value=plate;
- $('status').textContent='RDW-voertuiggegevens en brandstofgegevens worden opgehaald…';clearVehiclePhoto();clearEnergyResults('Voertuig gewijzigd; zoek laadpunten of tankstations opnieuw.');
+ $('status').textContent='RDW-voertuiggegevens en brandstofgegevens worden opgehaald via de beveiligde VVA-koppeling…';clearVehiclePhoto();clearEnergyResults('Voertuig gewijzigd; zoek laadpunten of tankstations opnieuw.');
  const clear=['importStatus','apkStatus','make','model','first','nlfirst','km','category','body','color','fuel','power','epower','battery','range','mass','catalogue','apk','co2','emission','seats','doors','cylinders','displacement','massEmpty','maxMass','towBraked','towUnbraked','length','width','height','wheelbase','euroCategory','vehicleType','regDate','grossBpmRdw','fuelCombined','fuelCity','fuelOutside','co2Weighted','emissionCode','electricPower','hybridClass','odometerJudgement','odometerYear','evDriveType'];
  clear.forEach(id=>$(id).value='');syncMarketProfile();$('rdwsource').value='Bezig…';
  try{
@@ -2777,7 +2788,97 @@ document.addEventListener('DOMContentLoaded',function(){
 </script>
 
 <script>
-// Kentekenfotoherkenning gebruikt de bestaande beveiligde Cloudflare Worker met OpenAI Vision.
+// Kentekenfotoherkenning via de bestaande beveiligde Cloudflare Worker.
+// De foto wordt pas naar OpenAI verstuurd nadat de gebruiker zelf een foto maakt/k kiest.
+let platePhotoObjectUrl = null;
+let platePhotoImage = null;
+let plateAiBusy = false;
 
+function isDutchPlateCandidate(value){
+ const p=cleanPlate(String(value||''));
+ return [
+  /^[A-Z]{2}[0-9]{3}[A-Z]$/, /^[A-Z]{3}[0-9]{2}[A-Z]$/,
+  /^[0-9]{2}[A-Z]{3}[0-9]$/, /^[0-9]{2}[A-Z]{2}[0-9]{2}$/,
+  /^[A-Z]{2}[0-9]{2}[A-Z]{2}$/, /^[A-Z]{2}[A-Z]{2}[0-9]{2}$/,
+  /^[0-9]{2}[0-9]{2}[A-Z]{2}$/, /^[0-9][A-Z]{3}[0-9]{2}$/,
+  /^[A-Z][0-9]{2}[A-Z]{3}$/
+ ].some(re=>re.test(p));
+}
+function formatDutchPlate(value){
+ const p=cleanPlate(String(value||''));
+ const formats=[
+  /^([A-Z]{2})([0-9]{2})([0-9]{2})$/,/^([0-9]{2})([0-9]{2})([A-Z]{2})$/,
+  /^([0-9]{2})([A-Z]{2})([0-9]{2})$/,/^([A-Z]{2})([0-9]{2})([A-Z]{2})$/,
+  /^([A-Z]{2})([A-Z]{2})([0-9]{2})$/,/^([0-9]{2})([A-Z]{2})([A-Z]{2})$/,
+  /^([0-9]{2})([0-9]{3})([A-Z])$/,/^([A-Z]{2})([0-9]{3})([A-Z])$/,
+  /^([A-Z])([0-9]{3})([A-Z]{2})$/,/^([0-9])([A-Z]{3})([0-9]{2})$/,
+  /^([A-Z])([0-9]{2})([A-Z]{3})$/
+ ];
+ for(const re of formats){const m=p.match(re);if(m)return m.slice(1).join('-');}
+ return p;
+}
+function closePlatePhotoPanel(){
+ const panel=$('plateCropPanel'); if(panel)panel.style.display='none';
+ if(platePhotoObjectUrl){URL.revokeObjectURL(platePhotoObjectUrl);platePhotoObjectUrl=null;}
+ platePhotoImage=null;
+}
+async function readPlatePhoto(input){
+ const file=input?.files?.[0]; if(input)input.value=''; if(!file)return;
+ const status=$('plateOcrStatus');
+ if(!file.type || !file.type.startsWith('image/')){status.textContent='Kies een foto in JPG-, PNG- of HEIC-formaat.';return;}
+ if(file.size>15*1024*1024){status.textContent='De foto is groter dan 15 MB. Kies een kleinere foto.';return;}
+ closePlatePhotoPanel();
+ status.textContent='Foto wordt geopend…';
+ try{
+  platePhotoObjectUrl=URL.createObjectURL(file);
+  const img=new Image();
+  img.onload=async()=>{
+   platePhotoImage=img;
+   const preview=$('plateAutoPreview'); if(preview)preview.src=platePhotoObjectUrl;
+   const panel=$('plateCropPanel'); if(panel)panel.style.display='block';
+   status.textContent='Foto ontvangen. OpenAI leest nu automatisch het kenteken…';
+   await recognizeSelectedPlate();
+  };
+  img.onerror=()=>{status.textContent='De foto kon niet worden geopend. Kies een JPG- of PNG-foto.';closePlatePhotoPanel();};
+  img.src=platePhotoObjectUrl;
+ }catch(err){status.textContent='Foto openen mislukt: '+(err.message||'onbekende fout');closePlatePhotoPanel();}
+}
+async function recognizeSelectedPlate(){
+ if(plateAiBusy)return;
+ const status=$('plateOcrStatus');
+ if(!platePhotoImage){status.textContent='Maak eerst een foto van het kenteken.';return;}
+ plateAiBusy=true;
+ status.textContent='OpenAI herkent het kenteken…';
+ try{
+  // Schaal en comprimeer voor een snelle, betaalbare API-aanvraag.
+  const maxWidth=1800, scale=Math.min(1,maxWidth/(platePhotoImage.naturalWidth||platePhotoImage.width));
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round((platePhotoImage.naturalWidth||platePhotoImage.width)*scale));
+  canvas.height=Math.max(1,Math.round((platePhotoImage.naturalHeight||platePhotoImage.height)*scale));
+  const ctx=canvas.getContext('2d');
+  if(!ctx)throw new Error('De foto kan niet worden verwerkt op dit toestel.');
+  ctx.drawImage(platePhotoImage,0,0,canvas.width,canvas.height);
+  let image=canvas.toDataURL('image/jpeg',0.82);
+  // Worker accepteert maximaal 4 MB aan base64-data.
+  let quality=0.72;
+  while(image.length>3_800_000 && quality>0.42){image=canvas.toDataURL('image/jpeg',quality);quality-=0.1;}
+  if(image.length>3_950_000)throw new Error('De foto is te groot om veilig te versturen. Maak een foto op iets grotere afstand.');
+  const response=await fetch('https://vva-ai-kenteken.vangompelruud.workers.dev/recognize',{
+   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image})
+  });
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok){const detail=result.error||('AI-koppeling gaf HTTP '+response.status);if(response.status===403)throw new Error('De Cloudflare Worker blokkeert dit website-adres. Publiceer de meegeleverde Worker-versie met vvacheck.nl én ruud-maker.github.io als toegestane oorsprong.');throw new Error(detail);}
+  const plate=cleanPlate(String(result.plate||''));
+  if(!isDutchPlateCandidate(plate))throw new Error(result.reason||'OpenAI kon geen volledig Nederlands kenteken betrouwbaar lezen. Maak een scherpere foto.');
+  $('plate').value=formatDutchPlate(plate);
+  status.textContent='Kenteken '+formatDutchPlate(plate)+' herkend. RDW-gegevens worden nu automatisch opgehaald…';
+  closePlatePhotoPanel();
+  await lookupRDW();
+ }catch(err){
+  status.textContent='Kentekenherkenning niet gelukt: '+(err.message||'onbekende fout')+'. Probeer opnieuw of voer het kenteken handmatig in.';
+ }finally{plateAiBusy=false;}
+}
 </script>
+
+<!-- VVA herstel: kentekenfoto via OpenAI Worker; RDW datasets via beveiligde Worker-proxy met directe RDW fallback. -->
 </body></html>
