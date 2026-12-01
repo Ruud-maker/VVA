@@ -2814,7 +2814,7 @@ function isDutchPlateCandidate(value){
   /^[0-9]{2}[A-Z]{3}[0-9]$/, /^[0-9]{2}[A-Z]{2}[0-9]{2}$/,
   /^[A-Z]{2}[0-9]{2}[A-Z]{2}$/, /^[A-Z]{2}[A-Z]{2}[0-9]{2}$/,
   /^[0-9]{2}[0-9]{2}[A-Z]{2}$/, /^[0-9][A-Z]{3}[0-9]{2}$/,
-  /^[A-Z][0-9]{2}[A-Z]{3}$/
+  /^[A-Z][0-9]{2}[A-Z]{3}$/, /^[A-Z][0-9]{3}[A-Z]{2}$/
  ].some(re=>re.test(p));
 }
 function formatDutchPlate(value){
@@ -2872,12 +2872,23 @@ async function recognizeSelectedPlate(){
   if(!ctx)throw new Error('De foto kan niet worden verwerkt op dit toestel.');
   ctx.drawImage(platePhotoImage,0,0,canvas.width,canvas.height);
   let image=canvas.toDataURL('image/jpeg',0.82);
-  // Worker accepteert maximaal 4 MB aan base64-data.
+  // Maak daarnaast een vergrote uitsnede van de onderste helft voor de kentekenplaat.
+  const cropCanvas=document.createElement('canvas');
+  const cropY=Math.round(canvas.height*0.38), cropHeight=Math.max(1,canvas.height-cropY);
+  const cropScale=Math.min(2,1500/Math.max(1,canvas.width));
+  cropCanvas.width=Math.max(1,Math.round(canvas.width*cropScale));
+  cropCanvas.height=Math.max(1,Math.round(cropHeight*cropScale));
+  const cropCtx=cropCanvas.getContext('2d');
+  cropCtx.imageSmoothingEnabled=true;cropCtx.imageSmoothingQuality='high';
+  cropCtx.drawImage(canvas,0,cropY,canvas.width,cropHeight,0,0,cropCanvas.width,cropCanvas.height);
+  let imageCrop=cropCanvas.toDataURL('image/jpeg',0.88);
+  // Worker accepteert maximaal 4 MB per afbeelding.
   let quality=0.72;
-  while(image.length>3_800_000 && quality>0.42){image=canvas.toDataURL('image/jpeg',quality);quality-=0.1;}
+  while(image.length>3_700_000 && quality>0.42){image=canvas.toDataURL('image/jpeg',quality);quality-=0.1;}
   if(image.length>3_950_000)throw new Error('De foto is te groot om veilig te versturen. Maak een foto op iets grotere afstand.');
+  if(imageCrop.length>3_700_000)imageCrop=cropCanvas.toDataURL('image/jpeg',0.65);
   const response=await fetch('https://vva-ai-kenteken.vangompelruud.workers.dev/recognize',{
-   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image})
+   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image,imageCrop})
   });
   const result=await response.json().catch(()=>({}));
   if(!response.ok){const detail=result.error||('AI-koppeling gaf HTTP '+response.status);if(response.status===403)throw new Error('De Cloudflare Worker blokkeert dit website-adres. Publiceer de meegeleverde Worker-versie met vvacheck.nl én ruud-maker.github.io als toegestane oorsprong.');throw new Error(detail);}
