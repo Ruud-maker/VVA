@@ -134,7 +134,13 @@ textarea{min-height:75px}
 <label for="category">Voertuigcategorie</label><input id="category"/><label for="body">Carrosserie</label><input id="body"/>
 <label for="color">Kleur</label><input id="color"/><label for="fuel">Brandstof</label><input id="fuel"/>
 <label for="power">Vermogen (kW)</label><input id="power" placeholder="– kW" type="number"/><label for="epower">Elektrisch vermogen</label><input id="epower" placeholder="– kW" type="number"/>
-<label for="battery">Accucapaciteit</label><input id="battery" placeholder="– kWh"/><label for="range">WLTP-actieradius</label><input id="range" placeholder="– km"/>
+<label for="battery">Bruto accucapaciteit (modelbron)</label><input id="battery" placeholder="– kWh"/>
+<label for="rdwBatteryNet">Netto / bruikbare accucapaciteit (modelbron)</label><input id="rdwBatteryNet" placeholder="– kWh"/>
+<label for="range">WLTP-actieradius</label><input id="range" placeholder="– km"/>
+<label for="rdwAcCharge">AC-laadvermogen (modelbron)</label><input id="rdwAcCharge" placeholder="– kW"/>
+<label for="rdwDcCharge">DC-laadvermogen (modelbron)</label><input id="rdwDcCharge" placeholder="– kW"/>
+<label for="rdwEvConsumption">EV-verbruik WLTP (modelbron)</label><input id="rdwEvConsumption" placeholder="– kWh/100 km"/>
+<label for="rdwEvSpecSource">Bron EV-specificaties</label><input id="rdwEvSpecSource" readonly placeholder="Nog niet beschikbaar"/>
 <label for="mass">Massa (rijklaar)</label><input id="mass" placeholder="– kg" type="number"/><label for="catalogue">Catalogusprijs (incl. BTW)</label><input id="catalogue" placeholder="€ –"/>
 <label for="apk">APK-vervaldatum</label><input id="apk" type="date"/><label for="co2">CO₂-uitstoot (WLTP)</label><input id="co2" placeholder="– g/km" type="number"/>
 <label for="emission">Emissieklasse</label><input id="emission"/><label for="nlfirst">Datum eerste toelating NL</label><input id="nlfirst" type="date"/>
@@ -838,7 +844,7 @@ async function lookupRDW(){
  if(!plate){$('status').textContent='Vul eerst een kenteken in.';return}
  $('plate').value=plate;
  $('status').textContent='RDW-voertuiggegevens en brandstofgegevens worden opgehaald via de beveiligde VVA-koppeling…';clearVehiclePhoto();clearEnergyResults('Voertuig gewijzigd; zoek laadpunten of tankstations opnieuw.');
- const clear=['importStatus','apkStatus','make','model','first','nlfirst','km','category','body','color','fuel','power','epower','battery','range','mass','catalogue','apk','co2','emission','seats','doors','cylinders','displacement','massEmpty','maxMass','towBraked','towUnbraked','length','width','height','wheelbase','euroCategory','vehicleType','regDate','grossBpmRdw','fuelCombined','fuelCity','fuelOutside','co2Weighted','emissionCode','electricPower','hybridClass','odometerJudgement','odometerYear','evDriveType'];
+ const clear=['importStatus','apkStatus','make','model','first','nlfirst','km','category','body','color','fuel','power','epower','battery','range','mass','catalogue','apk','co2','emission','seats','doors','cylinders','displacement','massEmpty','maxMass','towBraked','towUnbraked','length','width','height','wheelbase','euroCategory','vehicleType','regDate','grossBpmRdw','fuelCombined','fuelCity','fuelOutside','co2Weighted','emissionCode','electricPower','hybridClass','odometerJudgement','odometerYear','evDriveType','rdwBatteryNet','rdwAcCharge','rdwDcCharge','rdwEvConsumption','rdwEvSpecSource'];
  clear.forEach(id=>$(id).value='');syncMarketProfile();$('rdwsource').value='Bezig…';
  try{
   const mainUrl='https://opendata.rdw.nl/resource/m9d7-ebf2.json?kenteken='+encodeURIComponent(plate)+'&$limit=1';
@@ -911,7 +917,7 @@ async function lookupRDW(){
   updateDerivedRdw();
   syncMarketProfile();
   autoFillEvFromVehicle('RDW Open Data');
-  lookupEvSpecsFromDataset();
+  lookupEvSpecsFromDataset().then(()=>syncEvSpecsToRdw()).catch(()=>syncEvSpecsToRdw());
   $('status').textContent='RDW-gegevens opgehaald. '+fuelNote+'. Batterijcapaciteit en laadvermogen worden alleen aangevuld uit een passende technische bron; batterijgezondheid vereist een echte meting.';
   await updateVehiclePhoto();if(requestId!==rdwLookupSequence)return;saveLastVehicle();await lookupRecalls();
  }catch(e){
@@ -2674,6 +2680,7 @@ function applyVvaEvVariant(){
  const power=evFirstNumber(r.powertrain?.system_power_kw),eff=evFirstNumber(r.efficiency?.wltp?.kwh_per_100km,r.consumption?.wltp_kwh_100km);
  const put=(id,value)=>{if(value&&$(id)&&!v(id))$(id).value=value;};
  put('evGrossKwh',gross);put('evReferenceKwh',net||gross);put('evWltp',range);put('evAcPower',ac);put('evDcPower',dc);put('evMotorPower',power);put('evConsumption',eff);
+ syncEvSpecsToRdw();
  const variant=[r.variant?.name,r.trim?.name].filter(Boolean).join(' · ');
  const chem=r.battery?.chemistry?String(r.battery.chemistry).toUpperCase():'niet gespecificeerd';
  const status=$('evSpecLookupStatus');
@@ -2772,8 +2779,28 @@ function autoFillEvFromVehicle(source='RDW Open Data'){
  const notes='Automatisch overgenomen uit '+source+'. Accucapaciteit (kWh), gemeten resterende capaciteit en SOH zijn niet betrouwbaar beschikbaar via de gebruikte openbare RDW/VIN-bronnen; vul deze uitsluitend in op basis van fabrikantdocumentatie of een batterijrapport.';
  if(!$('evNotes').value)$('evNotes').value=notes;
 }
+function syncEvSpecsToRdw(){
+ // Toon EV-specificaties ook in het RDW-voertuigoverzicht, met expliciete bronvermelding.
+ const pairs=[
+  ['battery','evGrossKwh'],['rdwBatteryNet','evReferenceKwh'],
+  ['range','evWltp'],['rdwAcCharge','evAcPower'],
+  ['rdwDcCharge','evDcPower'],['rdwEvConsumption','evConsumption']
+ ];
+ let copied=0;
+ for(const [target,source] of pairs){
+  const value=v(source);
+  if($(target) && value!=='' && value!==null && value!==undefined){
+   $(target).value=value; copied++;
+  }
+ }
+ if($('rdwEvSpecSource')){
+  const src=v('evTestSource');
+  $('rdwEvSpecSource').value=src || (copied?'EV Check / handmatige invoer':'Nog niet beschikbaar');
+ }
+}
 function copyVehicleToEv(){
  autoFillEvFromVehicle('voertuiggegevens in VVA');
+ syncEvSpecsToRdw();
  $('evResult').textContent='Beschikbare voertuiggegevens overgenomen. Bestaande handmatige EV-invoer is behouden. Vul accucapaciteit en batterijmetingen aan met fabrikantdocumentatie of een batterijrapport.';
 }
 function calculateEvCheck(){
