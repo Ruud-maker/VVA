@@ -2837,17 +2837,15 @@ document.addEventListener('DOMContentLoaded',function(){
 // Kentekenfotoherkenning via de bestaande beveiligde Cloudflare Worker.
 // De foto wordt pas naar OpenAI verstuurd nadat de gebruiker zelf een foto maakt/k kiest.
 let platePhotoObjectUrl = null;
-let platePhotoImage = null;
-let plateAiBusy = false;
+plateAiBusy = false;
 
 function isDutchPlateCandidate(value){
  const p=cleanPlate(String(value||''));
  return [
-  /^[A-Z]{2}[0-9]{3}[A-Z]$/, /^[A-Z]{3}[0-9]{2}[A-Z]$/,
-  /^[0-9]{2}[A-Z]{3}[0-9]$/, /^[0-9]{2}[A-Z]{2}[0-9]{2}$/,
-  /^[A-Z]{2}[0-9]{2}[A-Z]{2}$/, /^[A-Z]{2}[A-Z]{2}[0-9]{2}$/,
-  /^[0-9]{2}[0-9]{2}[A-Z]{2}$/, /^[0-9][A-Z]{3}[0-9]{2}$/,
-  /^[A-Z][0-9]{2}[A-Z]{3}$/, /^[A-Z][0-9]{3}[A-Z]{2}$/
+  /^[A-Z]{2}[0-9]{3}[A-Z]$/, /^[A-Z]{3}[0-9]{2}$/, /^[0-9]{2}[A-Z]{3}[0-9]$/,
+  /^[0-9]{2}[A-Z]{2}[0-9]{2}$/, /^[A-Z]{2}[0-9]{2}[A-Z]{2}$/, /^[A-Z]{2}[A-Z]{2}[0-9]{2}$/,
+  /^[0-9]{2}[0-9]{2}[A-Z]{2}$/, /^[0-9][A-Z]{3}[0-9]{2}$/, /^[A-Z][0-9]{2}[A-Z]{3}$/,
+  /^[A-Z][0-9]{3}[A-Z]{2}$/, /^[A-Z]{3}[0-9]{2}[A-Z]$/, /^[0-9]{2}[A-Z]{3}[A-Z]$/
  ].some(re=>re.test(p));
 }
 function formatDutchPlate(value){
@@ -2868,21 +2866,43 @@ function closePlatePhotoPanel(){
  if(platePhotoObjectUrl){URL.revokeObjectURL(platePhotoObjectUrl);platePhotoObjectUrl=null;}
  platePhotoImage=null;
 }
+function plateCanvasData(image, rect, maxWidth=1800, quality=.9, enhance=false){
+ const sx=Math.max(0,Math.floor(rect?.x||0)), sy=Math.max(0,Math.floor(rect?.y||0));
+ const sw=Math.min(image.naturalWidth-sx,Math.floor(rect?.w||image.naturalWidth));
+ const sh=Math.min(image.naturalHeight-sy,Math.floor(rect?.h||image.naturalHeight));
+ const scale=Math.min(2.5,maxWidth/Math.max(1,sw));
+ const c=document.createElement('canvas');
+ c.width=Math.max(1,Math.round(sw*scale)); c.height=Math.max(1,Math.round(sh*scale));
+ const x=c.getContext('2d',{willReadFrequently:true});
+ x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';
+ x.drawImage(image,sx,sy,sw,sh,0,0,c.width,c.height);
+ if(enhance){
+  try{
+   const frame=x.getImageData(0,0,c.width,c.height),d=frame.data;
+   // Mild contrast + grayscale; preserves the glyph shapes without aggressive thresholding.
+   for(let i=0;i<d.length;i+=4){
+    const gray=.299*d[i]+.587*d[i+1]+.114*d[i+2];
+    const v=Math.max(0,Math.min(255,(gray-128)*1.28+128));
+    d[i]=d[i+1]=d[i+2]=v;
+   }
+   x.putImageData(frame,0,0);
+  }catch(_){}
+ }
+ return c.toDataURL('image/jpeg',quality);
+}
 async function readPlatePhoto(input){
  const file=input?.files?.[0]; if(input)input.value=''; if(!file)return;
  const status=$('plateOcrStatus');
- if(!file.type || !file.type.startsWith('image/')){status.textContent='Kies een foto in JPG-, PNG- of HEIC-formaat.';return;}
+ if(!file.type||!file.type.startsWith('image/')){status.textContent='Kies een foto in JPG-, PNG- of HEIC-formaat.';return;}
  if(file.size>15*1024*1024){status.textContent='De foto is groter dan 15 MB. Kies een kleinere foto.';return;}
- closePlatePhotoPanel();
- status.textContent='Foto wordt geopend…';
+ closePlatePhotoPanel();status.textContent='Foto wordt geopend…';
  try{
   platePhotoObjectUrl=URL.createObjectURL(file);
   const img=new Image();
   img.onload=async()=>{
    platePhotoImage=img;
-   const preview=$('plateAutoPreview'); if(preview)preview.src=platePhotoObjectUrl;
-   const panel=$('plateCropPanel'); if(panel)panel.style.display='block';
-   status.textContent='Foto ontvangen. OpenAI leest nu automatisch het kenteken…';
+   const preview=$('plateAutoPreview');if(preview)preview.src=platePhotoObjectUrl;
+   const panel=$('plateCropPanel');if(panel)panel.style.display='block';
    await recognizeSelectedPlate();
   };
   img.onerror=()=>{status.textContent='De foto kon niet worden geopend. Kies een JPG- of PNG-foto.';closePlatePhotoPanel();};
@@ -2894,47 +2914,38 @@ async function recognizeSelectedPlate(){
  const status=$('plateOcrStatus');
  if(!platePhotoImage){status.textContent='Maak eerst een foto van het kenteken.';return;}
  plateAiBusy=true;
- status.textContent='OpenAI herkent het kenteken…';
  try{
-  // Schaal en comprimeer voor een snelle, betaalbare API-aanvraag.
-  const maxWidth=1800, scale=Math.min(1,maxWidth/(platePhotoImage.naturalWidth||platePhotoImage.width));
-  const canvas=document.createElement('canvas');
-  canvas.width=Math.max(1,Math.round((platePhotoImage.naturalWidth||platePhotoImage.width)*scale));
-  canvas.height=Math.max(1,Math.round((platePhotoImage.naturalHeight||platePhotoImage.height)*scale));
-  const ctx=canvas.getContext('2d');
-  if(!ctx)throw new Error('De foto kan niet worden verwerkt op dit toestel.');
-  ctx.drawImage(platePhotoImage,0,0,canvas.width,canvas.height);
-  let image=canvas.toDataURL('image/jpeg',0.82);
-  // Maak daarnaast een vergrote uitsnede van de onderste helft voor de kentekenplaat.
-  const cropCanvas=document.createElement('canvas');
-  const cropY=Math.round(canvas.height*0.38), cropHeight=Math.max(1,canvas.height-cropY);
-  const cropScale=Math.min(2,1500/Math.max(1,canvas.width));
-  cropCanvas.width=Math.max(1,Math.round(canvas.width*cropScale));
-  cropCanvas.height=Math.max(1,Math.round(cropHeight*cropScale));
-  const cropCtx=cropCanvas.getContext('2d');
-  cropCtx.imageSmoothingEnabled=true;cropCtx.imageSmoothingQuality='high';
-  cropCtx.drawImage(canvas,0,cropY,canvas.width,cropHeight,0,0,cropCanvas.width,cropCanvas.height);
-  let imageCrop=cropCanvas.toDataURL('image/jpeg',0.88);
-  // Worker accepteert maximaal 4 MB per afbeelding.
-  let quality=0.72;
-  while(image.length>3_700_000 && quality>0.42){image=canvas.toDataURL('image/jpeg',quality);quality-=0.1;}
-  if(image.length>3_950_000)throw new Error('De foto is te groot om veilig te versturen. Maak een foto op iets grotere afstand.');
-  if(imageCrop.length>3_700_000)imageCrop=cropCanvas.toDataURL('image/jpeg',0.65);
+  status.textContent='Foto analyseren: volledige foto, vergrote uitsneden en contrastverbeterde versie…';
+  const w=platePhotoImage.naturalWidth||platePhotoImage.width;
+  const h=platePhotoImage.naturalHeight||platePhotoImage.height;
+  const full=plateCanvasData(platePhotoImage,{x:0,y:0,w,h},1600,.86,false);
+  const lower=plateCanvasData(platePhotoImage,{x:0,y:Math.round(h*.38),w,h:Math.round(h*.62)},1800,.92,false);
+  const midLower=plateCanvasData(platePhotoImage,{x:0,y:Math.round(h*.52),w,h:Math.round(h*.43)},1800,.92,true);
+  const imageCrops=[lower,midLower];
   const response=await fetch('https://vva-ai-kenteken.vangompelruud.workers.dev/recognize',{
-   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image,imageCrop})
+   method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({image:full,imageCrop:lower,imageCrops})
   });
   const result=await response.json().catch(()=>({}));
-  if(!response.ok){const detail=result.error||('AI-koppeling gaf HTTP '+response.status);if(response.status===403)throw new Error('De Cloudflare Worker blokkeert dit website-adres. Publiceer de meegeleverde Worker-versie met vvacheck.nl én ruud-maker.github.io als toegestane oorsprong.');throw new Error(detail);}
-  const plate=cleanPlate(String(result.plate||''));
-  if(!isDutchPlateCandidate(plate))throw new Error(result.reason||'OpenAI kon geen volledig Nederlands kenteken betrouwbaar lezen. Maak een scherpere foto.');
+  if(!response.ok)throw new Error(result.error||('AI-koppeling gaf HTTP '+response.status));
+  const candidates=[...(result.candidates||[]),result.plate||''].map(x=>cleanPlate(String(x))).filter(isDutchPlateCandidate);
+  const unique=[...new Set(candidates)];
+  if(unique.length!==1){
+   status.textContent=unique.length>1
+    ?'De foto levert meerdere mogelijke kentekens op. Maak een scherpere foto recht van voren; er wordt geen gok ingevuld.'
+    :(result.reason||'Kenteken niet betrouwbaar gelezen. Houd de camera recht voor de plaat en zorg voor meer licht.');
+   return;
+  }
+  const plate=unique[0];
   $('plate').value=formatDutchPlate(plate);
-  status.textContent='Kenteken '+formatDutchPlate(plate)+' herkend. RDW-gegevens worden nu automatisch opgehaald…';
+  status.textContent='Kenteken '+formatDutchPlate(plate)+' herkend. RDW controleert nu of dit kenteken bestaat…';
   closePlatePhotoPanel();
   await lookupRDW();
  }catch(err){
-  status.textContent='Kentekenherkenning niet gelukt: '+(err.message||'onbekende fout')+'. Probeer opnieuw of voer het kenteken handmatig in.';
+  status.textContent='Fotoherkenning niet gelukt: '+(err.message||'onbekende fout')+'. Je kunt opnieuw proberen of het kenteken handmatig invoeren.';
  }finally{plateAiBusy=false;}
 }
+
 </script>
 
 <!-- VVA herstel: kentekenfoto via OpenAI Worker; RDW datasets via beveiligde Worker-proxy met directe RDW fallback. -->
