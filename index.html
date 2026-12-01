@@ -2692,14 +2692,15 @@ function applyVvaEvVariant(){
  const net=evFirstNumber(r.battery?.pack_capacity_kwh_net,r.battery?.capacity_net_kwh,r.battery?.capacity_kwh);
  const range=evFirstNumber(w?.range_km),ac=evFirstNumber(r.charging?.ac?.max_power_kw),dc=evFirstNumber(r.charging?.dc?.max_power_kw);
  const power=evFirstNumber(r.powertrain?.system_power_kw),eff=evFirstNumber(r.efficiency?.wltp?.kwh_per_100km,r.consumption?.wltp_kwh_100km);
- const put=(id,value)=>{if(value&&$(id)&&!v(id))$(id).value=value;};
+ const put=(id,value)=>{if(value!==''&&value!==null&&value!==undefined&&$(id))$(id).value=value;};
  put('evGrossKwh',gross);put('evReferenceKwh',net||gross);put('evWltp',range);put('evAcPower',ac);put('evDcPower',dc);put('evMotorPower',power);put('evConsumption',eff);
  syncEvSpecsToRdw();
  const variant=[r.variant?.name,r.trim?.name].filter(Boolean).join(' · ');
  const chem=r.battery?.chemistry?String(r.battery.chemistry).toUpperCase():'niet gespecificeerd';
  const status=$('evSpecLookupStatus');
  if(status)status.innerHTML='<b>EV-specificaties aangevuld</b><br>'+escapeMarketHtml(v('make')+' '+v('model'))+(variant?' · '+escapeMarketHtml(variant):'')+'<br>Bruto accucapaciteit: '+(gross||'onbekend')+' kWh · Netto/bruikbaar: '+(net||'onbekend')+' kWh · WLTP: '+(range||'onbekend')+' km · AC: '+(ac||'onbekend')+' kW · DC: '+(dc||'onbekend')+' kW.<br><small>Bron: OpenEV Data. Dit zijn fabrieks-/modelwaarden, geen actuele batterijmeting. Controleer dat de gekozen uitvoering overeenkomt met de voertuigdocumentatie.</small>';
- const source=$('evTestSource');if(source&&!source.value){const opt=[...source.options].find(o=>o.value==='OpenEV Data – modelspecificaties');if(opt)source.value=opt.value;}
+ const source=$('evTestSource');if(source){const opt=[...source.options].find(o=>o.value==='OpenEV Data – modelspecificaties');if(opt)source.value=opt.value;}
+ syncEvSpecsToRdw();
  if(!$('evNotes').value)$('evNotes').value='OpenEV Data modelwaarden voor '+variant+'. Bruto capaciteit '+(gross||'onbekend')+' kWh; netto/bruikbare capaciteit '+(net||'onbekend')+' kWh. Geen actuele batterijmeting.';
 }
 async function lookupEvSpecsFromDataset(){
@@ -2745,7 +2746,7 @@ async function lookupEvSpecsFromDataset(){
    if(rdwPower&&candidatePower){const delta=Math.abs(rdwPower-candidatePower)/candidatePower;if(delta<=0.08)score+=8;else if(delta<=0.18)score+=3;}
    return {r,score,variant,y};
   }).filter(x=>x.score>=16).sort((a,b)=>b.score-a.score);
-  if(!candidates.length){status.textContent='Geen voldoende betrouwbare EV-modelmatch voor '+make+' '+model+' '+year+'. Er worden geen accugegevens gegokt.';return;}
+  if(!candidates.length){status.textContent='Geen betrouwbare EV-modelmatch voor '+make+' '+model+' '+year+'. Oude waarden zijn gewist; er worden geen accugegevens gegokt.';return;}
   if(lookupId!==rdwLookupSequence)return;
   const topScore=candidates[0].score,top=candidates.filter(x=>x.score===topScore);
   const signatures=[...new Set(top.map(x=>{
@@ -2764,7 +2765,7 @@ async function lookupEvSpecsFromDataset(){
    }).join('');
    const valuesFor=(fn)=>top.map(x=>evFirstNumber(fn(x.r)));
    const common=(arr)=>arr.length&&arr[0]&&arr.every(x=>x===arr[0])?arr[0]:'';
-   const putCommon=(id,val)=>{if(val&&$(id)&&!v(id))$(id).value=val;};
+   const putCommon=(id,val)=>{if(val!==''&&val!==null&&val!==undefined&&$(id))$(id).value=val;};
    putCommon('evMotorPower',common(valuesFor(r=>r.powertrain?.system_power_kw)));
    putCommon('evAcPower',common(valuesFor(r=>r.charging?.ac?.max_power_kw)));
    putCommon('evDcPower',common(valuesFor(r=>r.charging?.dc?.max_power_kw)));
@@ -2777,12 +2778,13 @@ async function lookupEvSpecsFromDataset(){
   const net=evFirstNumber(r.battery?.pack_capacity_kwh_net,r.battery?.capacity_net_kwh,r.battery?.capacity_kwh);
   const range=evFirstNumber(wltp?.range_km),ac=evFirstNumber(r.charging?.ac?.max_power_kw),dc=evFirstNumber(r.charging?.dc?.max_power_kw);
   const power=evFirstNumber(r.powertrain?.system_power_kw),eff=evFirstNumber(r.efficiency?.wltp?.kwh_per_100km,r.consumption?.wltp_kwh_100km);
-  const put=(id,value)=>{if(value&&$(id)&&!v(id))$(id).value=value;};
+  const put=(id,value)=>{if(value!==''&&value!==null&&value!==undefined&&$(id))$(id).value=value;};
   put('evGrossKwh',gross);put('evReferenceKwh',net||gross);put('evWltp',range);put('evAcPower',ac);put('evDcPower',dc);put('evMotorPower',power);put('evConsumption',eff);
   const chem=r.battery?.chemistry?String(r.battery.chemistry).toUpperCase():'niet gespecificeerd';
   const filled=[gross?'bruto accucapaciteit':'',net?'netto/bruikbare capaciteit':'',range?'WLTP-actieradius':'',ac?'AC-laadvermogen':'',dc?'DC-laadvermogen':'',power?'motorvermogen':''].filter(Boolean);
   status.innerHTML='<b>EV-modelgegevens gevonden</b><br>'+escapeMarketHtml(make)+' '+escapeMarketHtml(model)+(variant?' · '+escapeMarketHtml(variant):'')+' ('+year+')<br>Automatisch aangevuld: '+filled.join(', ')+'.<br><small>Accutype: '+escapeMarketHtml(chem)+'. Bron: OpenEV Data. Fabrieks-/modelwaarden, geen actuele accutest.</small>';
-  const source=$('evTestSource');if(source){const opt=[...source.options].find(o=>o.value==='OpenEV Data – modelspecificaties');if(opt&&!source.value)source.value=opt.value;}
+  const source=$('evTestSource');if(source){const opt=[...source.options].find(o=>o.value==='OpenEV Data – modelspecificaties');if(opt)source.value=opt.value;}
+  syncEvSpecsToRdw();
   if(!$('evNotes').value)$('evNotes').value='OpenEV Data modelwaarden. Accutype: '+chem+'; bruto capaciteit '+(gross?gross+' kWh':'niet beschikbaar')+'; netto/bruikbare capaciteit '+(net?net+' kWh':'niet beschikbaar')+'. Geen actuele batterijmeting.';
  }catch(error){if(lookupId!==rdwLookupSequence)return;status.textContent='EV-specificaties konden niet worden geladen. RDW-gegevens blijven behouden. '+(error&&error.message?error.message:'Onbekende fout');}
 }
@@ -2796,6 +2798,30 @@ function autoFillEvFromVehicle(source='RDW Open Data'){
  if(!$('evTestSource').value){const option=[...$('evTestSource').options].find(o=>o.value==='RDW Open Data');if(option)$('evTestSource').value='RDW Open Data';}
  const notes='Automatisch overgenomen uit '+source+'. Accucapaciteit (kWh), gemeten resterende capaciteit en SOH zijn niet betrouwbaar beschikbaar via de gebruikte openbare RDW/VIN-bronnen; vul deze uitsluitend in op basis van fabrikantdocumentatie of een batterijrapport.';
  if(!$('evNotes').value)$('evNotes').value=notes;
+}
+function renderCurrentEvModelSummary(){
+ const status=$('evSpecLookupStatus');if(!status)return;
+ const plate=v('evPlate')||v('plate');
+ const makeModel=[v('make'),v('model')].filter(Boolean).join(' ');
+ const gross=v('evGrossKwh')||v('battery');
+ const net=v('evReferenceKwh')||v('rdwBatteryNet');
+ const range=v('evWltp')||v('range');
+ const ac=v('evAcPower')||v('rdwAcCharge');
+ const dc=v('evDcPower')||v('rdwDcCharge');
+ const power=v('evMotorPower')||v('epower');
+ const eff=v('evConsumption')||v('rdwEvConsumption');
+ const any=[gross,net,range,ac,dc,power,eff].some(Boolean);
+ if(!any)return;
+ status.innerHTML='<b>Actuele EV-gegevens · '+escapeMarketHtml(plate||'voertuig')+'</b><br>'+
+  escapeMarketHtml(makeModel)+'<br>'+
+  'Bruto accucapaciteit: '+(gross?escapeMarketHtml(gross)+' kWh':'niet beschikbaar')+
+  ' · Netto/bruikbaar: '+(net?escapeMarketHtml(net)+' kWh':'niet beschikbaar')+
+  ' · WLTP: '+(range?escapeMarketHtml(range)+' km':'niet beschikbaar')+
+  ' · AC: '+(ac?escapeMarketHtml(ac)+' kW':'niet beschikbaar')+
+  ' · DC: '+(dc?escapeMarketHtml(dc)+' kW':'niet beschikbaar')+
+  (power?' · Motorvermogen: '+escapeMarketHtml(power)+' kW':'')+
+  (eff?' · Verbruik: '+escapeMarketHtml(eff)+' kWh/100 km':'')+
+  '<br><small>Bron: '+escapeMarketHtml(v('rdwEvSpecSource')||v('evTestSource')||'technische modeldatabase')+'. Fabrieks-/modelwaarden, geen actuele batterijmeting.</small>';
 }
 function syncEvSpecsToRdw(){
  // Toon EV-specificaties ook in het RDW-voertuigoverzicht, met expliciete bronvermelding.
@@ -2815,6 +2841,7 @@ function syncEvSpecsToRdw(){
   const src=v('evTestSource');
   $('rdwEvSpecSource').value=src || (copied?'EV Check / handmatige invoer':'Nog niet beschikbaar');
  }
+ renderCurrentEvModelSummary();
 }
 function copyVehicleToEv(){
  autoFillEvFromVehicle('voertuiggegevens in VVA');
