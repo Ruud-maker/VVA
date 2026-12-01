@@ -838,10 +838,24 @@ async function fetchRdwJsonWithFallback(url){
  throw Error('RDW-opvraging mislukt. Controleer of de VVA Cloudflare Worker is bijgewerkt en probeer opnieuw. Technische melding: '+(lastError?.message||'onbekende fout'));
 }
 
+function clearPreviousAutomaticEvSpecs(){
+ // Start ieder nieuw kenteken met lege modelwaarden; echte meetgegevens blijven behouden.
+ ['evMotorPower','evGrossKwh','evReferenceKwh','evWltp','evAcPower','evDcPower','evConsumption',
+  'battery','rdwBatteryNet','rdwAcCharge','rdwDcCharge','rdwEvConsumption','rdwEvSpecSource'].forEach(id=>{
+   if($(id))$(id).value='';
+  });
+ if($('evTestSource'))$('evTestSource').value='';
+ if($('evNotes'))$('evNotes').value='';
+ if($('evSpecLookupStatus'))$('evSpecLookupStatus').textContent='Oude modelspecificaties gewist. Wachten op gegevens voor het nieuwe voertuig…';
+ window.vvaEvCandidateRecords=[];
+}
+
 async function lookupRDW(){
  const requestId=++rdwLookupSequence;
+ window.vvaEvCandidateRecords=[];
  const plate=cleanPlate(v('plate'));
  if(!plate){$('status').textContent='Vul eerst een kenteken in.';return}
+ clearPreviousAutomaticEvSpecs();
  $('plate').value=plate;
  $('status').textContent='RDW-voertuiggegevens en brandstofgegevens worden opgehaald via de beveiligde VVA-koppeling…';clearVehiclePhoto();clearEnergyResults('Voertuig gewijzigd; zoek laadpunten of tankstations opnieuw.');
  const clear=['importStatus','apkStatus','make','model','first','nlfirst','km','category','body','color','fuel','power','epower','battery','range','mass','catalogue','apk','co2','emission','seats','doors','cylinders','displacement','massEmpty','maxMass','towBraked','towUnbraked','length','width','height','wheelbase','euroCategory','vehicleType','regDate','grossBpmRdw','fuelCombined','fuelCity','fuelOutside','co2Weighted','emissionCode','electricPower','hybridClass','odometerJudgement','odometerYear','evDriveType','rdwBatteryNet','rdwAcCharge','rdwDcCharge','rdwEvConsumption','rdwEvSpecSource'];
@@ -917,7 +931,7 @@ async function lookupRDW(){
   updateDerivedRdw();
   syncMarketProfile();
   autoFillEvFromVehicle('RDW Open Data');
-  lookupEvSpecsFromDataset().then(()=>syncEvSpecsToRdw()).catch(()=>syncEvSpecsToRdw());
+  lookupEvSpecsFromDataset().then(()=>{syncEvSpecsToRdw();if($('evSpecLookupStatus'))$('evSpecLookupStatus').textContent+=' Nieuwe voertuiggegevens zijn verwerkt; eerdere automatische waarden zijn vervangen.';}).catch(()=>syncEvSpecsToRdw());
   $('status').textContent='RDW-gegevens opgehaald. '+fuelNote+'. Batterijcapaciteit en laadvermogen worden alleen aangevuld uit een passende technische bron; batterijgezondheid vereist een echte meting.';
   await updateVehiclePhoto();if(requestId!==rdwLookupSequence)return;saveLastVehicle();await lookupRecalls();
  }catch(e){
@@ -2689,6 +2703,7 @@ function applyVvaEvVariant(){
  if(!$('evNotes').value)$('evNotes').value='OpenEV Data modelwaarden voor '+variant+'. Bruto capaciteit '+(gross||'onbekend')+' kWh; netto/bruikbare capaciteit '+(net||'onbekend')+' kWh. Geen actuele batterijmeting.';
 }
 async function lookupEvSpecsFromDataset(){
+ const lookupId=rdwLookupSequence;
  const status=$('evSpecLookupStatus');if(!status)return;
  const make=v('make'),model=v('model'),year=Number(String(v('first')||'').slice(0,4)),fuel=evNorm(v('fuel'));
  const hybridClass=String(v('hybridClass')||'').toUpperCase();
@@ -2704,7 +2719,9 @@ async function lookupEvSpecsFromDataset(){
  }
  status.textContent='BEV herkend via RDW. Passende elektrische modelspecificaties worden gezocht…';
  try{
-  const rows=await loadOpenEvDataset(),m=evNorm(make),mo=evNorm(model);
+  const rows=await loadOpenEvDataset();
+  if(lookupId!==rdwLookupSequence)return;
+  const m=evNorm(make),mo=evNorm(model);
   const candidates=rows.map(r=>{
    const brand=evNorm(r.make?.name||r.brand?.name||r.brand||r.make||'');
    const md=evNorm(r.model?.name||r.model_name||r.model||'');
@@ -2729,6 +2746,7 @@ async function lookupEvSpecsFromDataset(){
    return {r,score,variant,y};
   }).filter(x=>x.score>=16).sort((a,b)=>b.score-a.score);
   if(!candidates.length){status.textContent='Geen voldoende betrouwbare EV-modelmatch voor '+make+' '+model+' '+year+'. Er worden geen accugegevens gegokt.';return;}
+  if(lookupId!==rdwLookupSequence)return;
   const topScore=candidates[0].score,top=candidates.filter(x=>x.score===topScore);
   const signatures=[...new Set(top.map(x=>{
    const r=x.r,w=r.range?.rated?.find(y=>String(y.cycle||'').toLowerCase()==='wltp');
@@ -2766,7 +2784,7 @@ async function lookupEvSpecsFromDataset(){
   status.innerHTML='<b>EV-modelgegevens gevonden</b><br>'+escapeMarketHtml(make)+' '+escapeMarketHtml(model)+(variant?' · '+escapeMarketHtml(variant):'')+' ('+year+')<br>Automatisch aangevuld: '+filled.join(', ')+'.<br><small>Accutype: '+escapeMarketHtml(chem)+'. Bron: OpenEV Data. Fabrieks-/modelwaarden, geen actuele accutest.</small>';
   const source=$('evTestSource');if(source){const opt=[...source.options].find(o=>o.value==='OpenEV Data – modelspecificaties');if(opt&&!source.value)source.value=opt.value;}
   if(!$('evNotes').value)$('evNotes').value='OpenEV Data modelwaarden. Accutype: '+chem+'; bruto capaciteit '+(gross?gross+' kWh':'niet beschikbaar')+'; netto/bruikbare capaciteit '+(net?net+' kWh':'niet beschikbaar')+'. Geen actuele batterijmeting.';
- }catch(error){status.textContent='EV-specificaties konden niet worden geladen. RDW-gegevens blijven behouden. '+(error&&error.message?error.message:'Onbekende fout');}
+ }catch(error){if(lookupId!==rdwLookupSequence)return;status.textContent='EV-specificaties konden niet worden geladen. RDW-gegevens blijven behouden. '+(error&&error.message?error.message:'Onbekende fout');}
 }
 
 function autoFillEvFromVehicle(source='RDW Open Data'){
