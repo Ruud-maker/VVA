@@ -15,14 +15,14 @@ input:focus,select:focus,textarea:focus{outline:2px solid #8cc5ff;border-color:#
 button,.btn{border:0;border-radius:9px;padding:10px 14px;background:linear-gradient(#0c8be9,#0055aa);color:white;font-weight:700;cursor:pointer;text-decoration:none;display:inline-flex;justify-content:center;align-items:center;gap:7px;white-space:normal}
 button:hover,.btn:hover{filter:brightness(.96)}button.secondary,.btn.secondary{background:#f4f8ff;color:#10234b;border:1px solid #b9d1ef}
 .plate-photo-actions{border:0!important;padding:0!important}
-.plate-photo-actions button{min-height:66px;padding:12px 14px;border-radius:14px;justify-content:flex-start;text-align:left;white-space:normal;box-shadow:0 4px 12px rgba(0,55,110,.12)}
+.plate-photo-actions .plate-camera-btn,.plate-photo-actions .plate-upload-btn{min-height:66px;padding:12px 14px;border-radius:14px;justify-content:flex-start;text-align:left;white-space:normal;box-shadow:0 4px 12px rgba(0,55,110,.12);margin:0;position:relative;display:flex;align-items:center;gap:10px;overflow:hidden;cursor:pointer;touch-action:manipulation}
 .plate-photo-actions .plate-camera-btn{background:linear-gradient(135deg,#087fd4,#064b9b);color:#fff;border:1px solid #0756a5}
 .plate-photo-actions .plate-upload-btn{background:#f1f7ff;color:#12345b;border:1px solid #b9d1ef}
 .plate-camera-icon{font-size:27px;line-height:1}
-.plate-photo-actions button span:last-child{display:flex;flex-direction:column;gap:3px}
-.plate-photo-actions button strong{font-size:15px}
-.plate-photo-actions button small{font-size:11px;font-weight:500;opacity:.9}
-@media(max-width:520px){.plate-photo-actions{grid-template-columns:1fr!important}.plate-photo-actions button{min-height:60px}}
+.plate-photo-actions .plate-camera-btn span:last-child,.plate-photo-actions .plate-upload-btn span:last-child{display:flex;flex-direction:column;gap:3px}
+.plate-photo-actions .plate-camera-btn strong,.plate-photo-actions .plate-upload-btn strong{font-size:15px}
+.plate-photo-actions .plate-camera-btn small,.plate-photo-actions .plate-upload-btn small{font-size:11px;font-weight:500;opacity:.9}
+@media(max-width:520px){.plate-photo-actions{grid-template-columns:1fr!important}.plate-photo-actions .plate-camera-btn,.plate-photo-actions .plate-upload-btn{min-height:60px}}
 
 .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
 .tab{background:linear-gradient(#fff,#edf4ff);color:#0b1e4b;border:1px solid #aac8ed;border-radius:14px;padding:14px 7px;font-size:clamp(13px,1.8vw,19px);box-shadow:0 3px 6px #23476b30}
@@ -93,11 +93,11 @@ textarea{min-height:75px}
 <div class="lookupgroup plate-photo-actions" style="grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
  <label class="plate-camera-btn" style="position:relative;display:flex;align-items:center;gap:10px;cursor:pointer;overflow:hidden">
   <span class="plate-camera-icon">📷</span><span><strong>Foto maken</strong><small>Maak een foto van het kenteken</small></span>
-  <input id="plateCameraInput" type="file" accept="image/*" capture="environment" aria-label="Maak een foto van het kenteken" onchange="readPlatePhoto(this)" style="position:absolute;inset:0;width:100%;height:100%;opacity:0.01;cursor:pointer;z-index:5"/>
+  <input id="plateCameraInput" type="file" accept="image/*" capture="environment" aria-label="Maak een foto van het kenteken" onchange="readPlatePhoto(this)" oncancel="document.getElementById('plateOcrStatus').textContent='Geen foto geselecteerd.'" style="position:absolute;inset:0;width:100%;height:100%;opacity:0.02;cursor:pointer;z-index:5"/>
  </label>
  <label class="plate-upload-btn" style="position:relative;display:flex;align-items:center;gap:10px;cursor:pointer;overflow:hidden">
   <span class="plate-camera-icon">🖼️</span><span><strong>Foto kiezen</strong><small>Gebruik een bestaande foto</small></span>
-  <input id="plateUploadInput" type="file" accept="image/*" aria-label="Kies een bestaande kentekenfoto" onchange="readPlatePhoto(this)" style="position:absolute;inset:0;width:100%;height:100%;opacity:0.01;cursor:pointer;z-index:5"/>
+  <input id="plateUploadInput" type="file" accept="image/*" aria-label="Kies een bestaande kentekenfoto" onchange="readPlatePhoto(this)" oncancel="document.getElementById('plateOcrStatus').textContent='Geen foto geselecteerd.'" style="position:absolute;inset:0;width:100%;height:100%;opacity:0.02;cursor:pointer;z-index:5"/>
  </label>
 </div>
 <div id="plateOcrStatus" class="hint" style="grid-column:1/-1;margin-top:7px" aria-live="polite">Maak een scherpe foto van het volledige kenteken. OpenAI AI-herkenning leest het kenteken automatisch en start daarna direct de RDW-zoekopdracht.</div>
@@ -106,7 +106,7 @@ textarea{min-height:75px}
  <p class="hint" style="margin:5px 0 10px">OpenAI herkent automatisch het kenteken op deze foto. De foto wordt hiervoor beveiligd naar de VVA AI-koppeling verzonden; je hoeft geen aparte bevestigingsstap te doorlopen.</p>
  <img id="plateAutoPreview" alt="Geselecteerde kentekenfoto" style="display:block;width:100%;max-height:52vh;object-fit:contain;border-radius:10px;background:#111"/>
  <div class="actions" style="margin-top:10px;gap:8px;flex-wrap:wrap">
-  <button type="button" class="secondary" onclick="recognizeSelectedPlate()">↻ Opnieuw herkennen</button>
+  <button type="button" class="secondary" onclick="recognizeSelectedPlate()">✓ Kenteken herkennen</button>
   <button type="button" class="secondary" onclick="cancelPlateCrop()">Annuleren</button>
  </div>
 </div>
@@ -2950,7 +2950,7 @@ function formatDutchPlate(value){
 }
 function closePlatePhotoPanel(){
  const panel=$('plateCropPanel'); if(panel)panel.style.display='none';
- if(platePhotoObjectUrl){URL.revokeObjectURL(platePhotoObjectUrl);platePhotoObjectUrl=null;}
+ platePhotoObjectUrl=null;
  platePhotoImage=null;
 }
 function plateCanvasData(image, rect, maxWidth=1800, quality=.9, enhance=false){
@@ -2981,48 +2981,43 @@ async function readPlatePhoto(input){
  const file=input&&input.files&&input.files[0];
  if(!file)return;
  const status=$('plateOcrStatus');
- if(!file.type||!file.type.startsWith('image/')){
-  status.textContent='Dit bestand wordt niet herkend als afbeelding. Kies een JPG-, PNG- of HEIC-foto.';
+ const panel=$('plateCropPanel');
+ const preview=$('plateAutoPreview');
+ if(!file.type || !file.type.startsWith('image/')){
+  status.textContent='Dit bestand is geen herkenbare afbeelding. Kies een foto uit Foto’s.';
   input.value='';return;
  }
  if(file.size>15*1024*1024){
   status.textContent='De foto is groter dan 15 MB. Kies een kleinere foto.';
   input.value='';return;
  }
- closePlatePhotoPanel();
- status.textContent='Foto geselecteerd. Voorbeeld wordt geladen…';
- const panel=$('plateCropPanel');
- const preview=$('plateAutoPreview');
+ platePhotoImage=null;
  if(panel)panel.style.display='block';
- if(preview)preview.removeAttribute('src');
- try{
-  platePhotoObjectUrl=URL.createObjectURL(file);
-  const objectUrl=platePhotoObjectUrl;
+ if(preview){preview.removeAttribute('src');preview.alt='Foto wordt geladen';}
+ status.textContent='Foto geselecteerd. Bezig met laden van de voorbeeldfoto…';
+ const reader=new FileReader();
+ reader.onerror=()=>{
+  status.textContent='De foto kon niet worden ingelezen. Probeer de foto opnieuw te kiezen of maak een nieuwe foto.';
+  input.value='';
+ };
+ reader.onload=()=>{
+  const dataUrl=reader.result;
   const img=new Image();
-  img.onload=async()=>{
-   if(objectUrl!==platePhotoObjectUrl)return;
+  img.onload=()=>{
    platePhotoImage=img;
-   if(preview){
-    preview.onload=()=>{ status.textContent='Foto geladen. Kenteken wordt nu herkend…'; };
-    preview.onerror=()=>{ status.textContent='De foto is geselecteerd, maar de voorbeeldweergave kan niet worden getoond. Probeer een JPG- of PNG-foto.'; };
-    preview.src=objectUrl;
-   }
+   if(preview){preview.alt='Geselecteerde kentekenfoto';preview.src=dataUrl;}
    if(panel)panel.style.display='block';
+   status.textContent='Foto geladen. Tik op “Kenteken herkennen” om verder te gaan.';
    input.value='';
-   await recognizeSelectedPlate();
   };
   img.onerror=()=>{
-   status.textContent='De foto is geselecteerd, maar kan niet worden geopend. Gebruik bij voorkeur JPG of PNG; sommige HEIC-foto’s worden niet ondersteund.';
+   status.textContent='De foto is gekozen, maar dit fotoformaat wordt niet ondersteund. Maak op je iPhone een compatibele JPG-foto of kies een andere afbeelding.';
    if(panel)panel.style.display='block';
    input.value='';
-   closePlatePhotoPanel();
   };
-  img.src=objectUrl;
- }catch(err){
-  input.value='';
-  status.textContent='Foto openen mislukt: '+(err&&err.message?err.message:'onbekende fout');
-  closePlatePhotoPanel();
- }
+  img.src=dataUrl;
+ };
+ reader.readAsDataURL(file);
 }
 async function recognizeSelectedPlate(){
  if(plateAiBusy)return;
