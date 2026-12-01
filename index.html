@@ -81,6 +81,9 @@ textarea{min-height:75px}
  a{color:#111!important;text-decoration:none!important}
  .hero{print-color-adjust:exact;-webkit-print-color-adjust:exact}
 }
+#vehicleHistoryList img,#vehicleHistoryList picture,#vehicleHistoryList svg{display:none!important}
+#vehicleHistoryList .history-item{display:flex!important;align-items:center!important;gap:12px!important}
+#vehicleHistoryList .history-item>div{flex:1;min-width:0}
 </style><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8699350008843793" crossorigin="anonymous"></script>
 </head><body>
 <header aria-label="VVA Check met uw Volvo EX30, Hollandse molen en zon" class="hero"></header>
@@ -2660,6 +2663,24 @@ async function loadOpenEvDataset(){
 }
 function evNorm(x){return String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();}
 function evFirstNumber(...values){for(const x of values){if(x===undefined||x===null||x==='')continue;const n=Number(String(x).replace(',','.'));if(Number.isFinite(n)&&n>0)return n;}return '';}
+function applyVvaEvVariant(){
+ const select=$('vvaEvVariantChoice'),records=window.vvaEvCandidateRecords||[];
+ if(!select||select.value===''){alert('Kies eerst de juiste voertuiguitvoering.');return;}
+ const r=records[Number(select.value)];if(!r)return;
+ const w=Array.isArray(r.range?.rated)?r.range.rated.find(x=>String(x.cycle||'').toLowerCase()==='wltp'):null;
+ const gross=evFirstNumber(r.battery?.pack_capacity_kwh_gross,r.battery?.capacity_gross_kwh);
+ const net=evFirstNumber(r.battery?.pack_capacity_kwh_net,r.battery?.capacity_net_kwh,r.battery?.capacity_kwh);
+ const range=evFirstNumber(w?.range_km),ac=evFirstNumber(r.charging?.ac?.max_power_kw),dc=evFirstNumber(r.charging?.dc?.max_power_kw);
+ const power=evFirstNumber(r.powertrain?.system_power_kw),eff=evFirstNumber(r.efficiency?.wltp?.kwh_per_100km,r.consumption?.wltp_kwh_100km);
+ const put=(id,value)=>{if(value&&$(id)&&!v(id))$(id).value=value;};
+ put('evGrossKwh',gross);put('evReferenceKwh',net||gross);put('evWltp',range);put('evAcPower',ac);put('evDcPower',dc);put('evMotorPower',power);put('evConsumption',eff);
+ const variant=[r.variant?.name,r.trim?.name].filter(Boolean).join(' · ');
+ const chem=r.battery?.chemistry?String(r.battery.chemistry).toUpperCase():'niet gespecificeerd';
+ const status=$('evSpecLookupStatus');
+ if(status)status.innerHTML='<b>EV-specificaties aangevuld</b><br>'+escapeMarketHtml(v('make')+' '+v('model'))+(variant?' · '+escapeMarketHtml(variant):'')+'<br>Bruto accucapaciteit: '+(gross||'onbekend')+' kWh · Netto/bruikbaar: '+(net||'onbekend')+' kWh · WLTP: '+(range||'onbekend')+' km · AC: '+(ac||'onbekend')+' kW · DC: '+(dc||'onbekend')+' kW.<br><small>Bron: OpenEV Data. Dit zijn fabrieks-/modelwaarden, geen actuele batterijmeting. Controleer dat de gekozen uitvoering overeenkomt met de voertuigdocumentatie.</small>';
+ const source=$('evTestSource');if(source&&!source.value){const opt=[...source.options].find(o=>o.value==='OpenEV Data – modelspecificaties');if(opt)source.value=opt.value;}
+ if(!$('evNotes').value)$('evNotes').value='OpenEV Data modelwaarden voor '+variant+'. Bruto capaciteit '+(gross||'onbekend')+' kWh; netto/bruikbare capaciteit '+(net||'onbekend')+' kWh. Geen actuele batterijmeting.';
+}
 async function lookupEvSpecsFromDataset(){
  const status=$('evSpecLookupStatus');if(!status)return;
  const make=v('make'),model=v('model'),year=Number(String(v('first')||'').slice(0,4)),fuel=evNorm(v('fuel'));
@@ -2706,7 +2727,25 @@ async function lookupEvSpecsFromDataset(){
    const r=x.r,w=r.range?.rated?.find(y=>String(y.cycle||'').toLowerCase()==='wltp');
    return [r.battery?.pack_capacity_kwh_gross,r.battery?.pack_capacity_kwh_net,w?.range_km,r.charging?.ac?.max_power_kw,r.charging?.dc?.max_power_kw,r.powertrain?.system_power_kw,r.powertrain?.drivetrain].join('|');
   }))];
-  if(signatures.length>1){status.textContent='Meerdere Volvo-uitvoeringen passen bij de RDW-gegevens. Controleer RDW type/variant/uitvoering en WLTP-actieradius. Er worden geen mogelijk verkeerde accugegevens ingevuld.';return;}
+  if(signatures.length>1){
+   window.vvaEvCandidateRecords=top.map(x=>x.r);
+   const options=top.map((x,i)=>{
+    const r=x.r,w=Array.isArray(r.range?.rated)?r.range.rated.find(y=>String(y.cycle||'').toLowerCase()==='wltp'):null;
+    const gross=evFirstNumber(r.battery?.pack_capacity_kwh_gross,r.battery?.capacity_gross_kwh);
+    const net=evFirstNumber(r.battery?.pack_capacity_kwh_net,r.battery?.capacity_net_kwh,r.battery?.capacity_kwh);
+    const range=evFirstNumber(w?.range_km);
+    const label=[x.variant||'Uitvoering niet gespecificeerd',gross?gross+' kWh bruto':'',net?net+' kWh netto':'',range?range+' km WLTP':''].filter(Boolean).join(' · ');
+    return '<option value="'+i+'">'+escapeMarketHtml(label)+'</option>';
+   }).join('');
+   const valuesFor=(fn)=>top.map(x=>evFirstNumber(fn(x.r)));
+   const common=(arr)=>arr.length&&arr[0]&&arr.every(x=>x===arr[0])?arr[0]:'';
+   const putCommon=(id,val)=>{if(val&&$(id)&&!v(id))$(id).value=val;};
+   putCommon('evMotorPower',common(valuesFor(r=>r.powertrain?.system_power_kw)));
+   putCommon('evAcPower',common(valuesFor(r=>r.charging?.ac?.max_power_kw)));
+   putCommon('evDcPower',common(valuesFor(r=>r.charging?.dc?.max_power_kw)));
+   status.innerHTML='<b>EV-model herkend; uitvoering vereist bevestiging</b><br>'+escapeMarketHtml(make)+' '+escapeMarketHtml(model)+' ('+year+').<br>RDW heeft niet genoeg uitvoeringgegevens om de batterijvariant veilig vast te stellen. Gedeelde waarden zijn alvast ingevuld. Kies hieronder de juiste uitvoering om de accucapaciteit en WLTP-specificaties aan te vullen.<br><label for="vvaEvVariantChoice">Uitvoering</label><select id="vvaEvVariantChoice" style="width:100%;padding:12px;border:1px solid #b8d1ef;border-radius:10px;margin:6px 0"><option value="">Kies de juiste uitvoering…</option>'+options+'</select><button type="button" class="secondary" onclick="applyVvaEvVariant()">Vul EV-specificaties in</button>';
+   return;
+  }
   const {r,variant}=top[0];
   const wltp=Array.isArray(r.range?.rated)?r.range.rated.find(x=>String(x.cycle||'').toLowerCase()==='wltp'):null;
   const gross=evFirstNumber(r.battery?.pack_capacity_kwh_gross,r.battery?.capacity_gross_kwh);
