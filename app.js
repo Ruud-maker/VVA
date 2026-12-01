@@ -1,0 +1,2481 @@
+// Veilige lezer voor localStorage: corrupte of geblokkeerde opslag laat de app niet meer crashen.
+function readStore(key, fallback){
+ try{
+  const raw = localStorage.getItem(key);
+  if(raw == null) return fallback;
+  const v = JSON.parse(raw);
+  if(Array.isArray(fallback)) return Array.isArray(v) ? v : fallback;
+  if(fallback && typeof fallback === 'object') return (v && typeof v === 'object' && !Array.isArray(v)) ? v : fallback;
+  return v;
+ }catch(e){ return fallback; }
+}
+const ids=['plate','vin','make','model','first','km','category','body','color','fuel','power','epower','battery','range','mass','catalogue','apk','co2','emission','nlfirst','seats','doors','cylinders','displacement','massEmpty','maxMass','towBraked','towUnbraked','length','width','height','wheelbase','euroCategory','vehicleType','regDate','ownersPrivate','ownersBusiness','ownersTotal','grossBpmRdw','fuelCombined','fuelCity','fuelOutside','co2Weighted','emissionCode','electricPower','hybridClass','odometerJudgement','odometerYear','importStatus','apkStatus','rdwsource','recallsData','purchase','grossBpm','netBpm','taricCode','goodsDescription','dutyRate','measures','origin','importOrigin','importPrice','freight','importDuty','vatRate','otherCosts','inland','rdwCosts','bpmGross2','depreciation','bpmMethod','taricCodeFull','originCountry','taricDescription','taricRate','proof','taricChecked','additionalCode','taricMeasures','valuationPlate','valuationMileage','valuationConsumerPrice','dayValue','tradeValue','valuationDate','valuationSource','valuationNotes','evPlate','evMileage','evMotorPower','evGrossKwh','evReferenceKwh','evMeasuredKwh','evSoh','evWltp','evRealRange','evConsumption','evAcPower','evDcPower','evTestDate','evTestSource','evNotes','evElectricityPrice','evAnnualKm','evPetrolConsumption','evPetrolPrice','evTestMethod','evTester','evCellMin','evCellMax','evBatteryTemp','evFaultCodes','evReportReference'];
+let dossiers=readStore('vva_check_dossiers',[]),currentId=null;
+const $=id=>document.getElementById(id),v=id=>($(id)?.value||'').trim(),n=id=>Math.max(0,Number($(id)?.value)||0);
+
+async function ensurePdfJs(){
+ if(window.pdfjsLib) return window.pdfjsLib;
+ await new Promise((resolve,reject)=>{
+  const s=document.createElement('script');
+  s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+  s.onload=resolve; s.onerror=()=>reject(new Error('PDF-lezer kon niet worden geladen. Controleer je internetverbinding.'));
+  document.head.appendChild(s);
+ });
+ if(!window.pdfjsLib) throw new Error('PDF-lezer is niet beschikbaar.');
+ window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+ return window.pdfjsLib;
+}
+async function importRDWReport(){
+ const file=$('rdwReportFile')?.files?.[0];
+ const status=$('rdwReportStatus');
+ if(!file){status.textContent='Kies eerst het RDW-Voertuigrapport als PDF.';return}
+ if(file.type!=='application/pdf'&&!file.name.toLowerCase().endsWith('.pdf')){status.textContent='Dit bestand is geen PDF.';return}
+ status.textContent='PDF wordt gelezen…';
+ try{
+  const pdfjs=await ensurePdfJs();
+  const data=new Uint8Array(await file.arrayBuffer());
+  const pdf=await pdfjs.getDocument({data}).promise;
+  let pages=[];
+  for(let p=1;p<=pdf.numPages;p++){
+   const page=await pdf.getPage(p);
+   const content=await page.getTextContent();
+   pages.push(content.items.map(x=>x.str).join(' '));
+  }
+  const text=pages.join('\n');
+  $('rdwReportText').textContent=text;
+  const normalized=text.replace(/\u00a0/g,' ').replace(/[：]/g,':');
+  // Common RDW presentation: " 2 / 0".
+  let match=normalized.match(/(?:geregistreerde\s+)?eigenaren?\s*(?:priv[eé]\s*\/\s*zakelijk|particulier\s*\/\s*zakelijk)\s*[:\-]?\s*(\d+)\s*\/\s*(\d+)/i);
+  if(!match){
+   match=normalized.match(/(?:aantal\s+)?(?:eigenaren|houders)\s+priv[eé][^\d]{0,35}(\d+)[\s\S]{0,100}?(?:eigenaren|houders)\s+zakelijk[^\d]{0,35}(\d+)/i);
+  }
+  if(match){
+   $('ownersPrivate').value=match[1];
+   $('ownersBusiness').value=match[2];
+   const ownerDisplay=$('ownersPrivateBusinessDisplay');
+   if(ownerDisplay) ownerDisplay.textContent=match[2];
+   updateOwnerTotal();
+   status.textContent='Gevonden: '+match[1]+' particuliere en '+match[2]+' zakelijke eigenaren. Controleer dit met het originele RDW-rapport en sla daarna het dossier op.';
+  }else{
+   status.textContent='De PDF is gelezen, maar de eigenarenaantallen zijn niet automatisch herkend. Bekijk de gelezen tekst hieronder en vul de aantallen handmatig in. Mogelijk is dit rapport een scan zonder selecteerbare tekst.';
+  }
+ }catch(e){
+  status.textContent='Inlezen is niet gelukt: '+(e?.message||e);
+ }
+}
+
+function updateOwnerTotal(){const a=v('ownersPrivate'),b=v('ownersBusiness');$('ownersTotal').value=(a!==''||b!=='')?(Number(a||0)+Number(b||0)):'';const d=$('ownersPrivateBusinessDisplay');if(d&&(a!==''||b!==''))d.textContent=(b||'0')}
+document.addEventListener('input',e=>{if(e.target&&['ownersPrivate','ownersBusiness'].includes(e.target.id))updateOwnerTotal()});
+const money=x=>new Intl.NumberFormat('nl-NL',{style:'currency',currency:'EUR'}).format(x);
+async function openOfficialTariff(){
+ const raw=v('taricCode');
+ const code=String(raw||'').replace(/\\D/g,'');
+ const status=$('taricTransferStatus');
+ if(!code || ![6,8,10].includes(code.length)){
+  if(status)status.textContent='Vul eerst een geldige code in: 6 cijfers (HS), 8 cijfers (GN) of 10 cijfers (TARIC). De voorloopnullen blijven behouden.';
+  $('taricCode')?.focus();
+  return;
+ }
+ let copied=false;
+ try{
+  if(navigator.clipboard && window.isSecureContext){await navigator.clipboard.writeText(code);copied=true}
+  else{
+   const helper=document.createElement('textarea');helper.value=code;helper.style.position='fixed';helper.style.opacity='0';document.body.appendChild(helper);helper.select();copied=document.execCommand('copy');helper.remove();
+  }
+ }catch(e){console.debug('[VVA]',e)}
+ const url='https://ec.europa.eu/taxation_customs/dds2/taric/taric_consultation.jsp?Lang=nl';
+ const w=window.open(url,'_blank');
+ if(status){
+  status.textContent=(copied?'Code '+code+' is naar het klembord gekopieerd. ':'')+
+   (w?'De officiële EU-TARIC-pagina is geopend. Plak de code in “Goods code”, kies het land van oorsprong en controleer de maatregelen en het recht op de gewenste peildatum.':'Je browser blokkeerde het nieuwe tabblad. Open de officiële EU-TARIC-link hieronder en plak code '+code+'.')+
+   ' Neem de gecontroleerde omschrijving, het recht, eventuele aanvullende code en maatregelen daarna over in VVA.';
+ }
+}
+function transferTaricCode(){
+ const raw=v('taricCode');
+ const code=String(raw||'').replace(/\D/g,'');
+ const status=$('taricTransferStatus');
+ if(!code || ![6,8,10].includes(code.length)){
+  if(status)status.textContent='Controleer de code: gebruik 6 cijfers (HS), 8 cijfers (GN) of 10 cijfers (TARIC).';
+  return;
+ }
+ // Preserve leading zeroes: tariff codes remain strings, never numeric values.
+ set('taricCodeFull',code);set('taricChecked',new Date().toISOString().slice(0,10));
+ set('taricRate',v('dutyRate'));set('taricDescription',v('goodsDescription'));set('taricMeasures',v('measures'));
+ if(v('dutyRate'))set('importDuty',v('dutyRate'));
+ if(status)status.textContent='De door jou gecontroleerde tariefgegevens zijn in het VVA-dossier vastgelegd. Controleer of de omschrijving, oorsprong, het recht, de aanvullende codes en maatregelen overeenkomen met de officiële EU-TARIC-raadpleging. De datum van vastlegging is '+new Date().toLocaleDateString('nl-NL')+'.';
+}
+
+async function openImport(btn){
+ // Eenvoudige wachtwoordpoort voor de statische GitHub Pages-versie.
+ if(sessionStorage.getItem('vvaImportUnlocked')==='yes'){showTab('import',btn);return}
+ const entered=window.prompt('Import & BPM is alleen toegankelijk voor de beheerder. Voer het beheerderswachtwoord in:');
+ if(entered===null)return;
+ try{
+  const bytes=new TextEncoder().encode(entered);
+  const digest=await crypto.subtle.digest('SHA-256',bytes);
+  const hash=Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,'0')).join('');
+  if(hash==='e57ac1f27fed2fbca1b5dd85737400d3318860f5133526d51658dd5536de984a'){
+   sessionStorage.setItem('vvaImportUnlocked','yes');showTab('import',btn);
+  }else{alert('Onjuist wachtwoord. Import & BPM blijft afgeschermd.');}
+ }catch(e){alert('De wachtwoordcontrole werkt niet in deze browser. Open de website via HTTPS en probeer opnieuw.');}
+}
+function showTab(id,btn){document.querySelectorAll('.tabpane').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.tab').forEach(x=>{x.classList.remove('active');x.setAttribute('aria-selected','false');x.tabIndex=-1});$(id).classList.add('active');const t=btn||document.querySelector('.tab[aria-controls="'+id+'"]');if(t){t.classList.add('active');t.setAttribute('aria-selected','true');t.tabIndex=0}if(id==='energy'&&!energyPoint&&!energyGpsAttempted){energyGpsAttempted=true;useMyLocation(true)}}
+function set(id,value){if(value!==undefined&&value!==null&&value!=='')$(id).value=value}
+function dateValue(x){if(!x)return '';let s=String(x);if(/^\d{8}$/.test(s))return s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6,8);if(/^\d{4}-\d{2}-\d{2}/.test(s))return s.slice(0,10);return ''}
+function updateDerivedRdw(){
+ const first=v('first'),nl=v('nlfirst'),apk=v('apk');
+ if(first&&nl){const a=new Date(first+'T00:00:00'),b=new Date(nl+'T00:00:00');$('importStatus').value=a.getTime()<b.getTime()?'Waarschijnlijk importvoertuig (eerste toelating vóór registratie NL)':'Geen importindicatie op basis van deze datums';}else $('importStatus').value='Niet vast te stellen met beschikbare datums';
+ if(apk){const d=new Date(apk+'T23:59:59');$('apkStatus').value=d.getTime()>=Date.now()?'APK geldig t/m '+apk:'APK-vervaldatum verstreken: '+apk;}else $('apkStatus').value='Geen APK-vervaldatum beschikbaar';
+}
+
+function cleanPlate(x){return x.toUpperCase().replace(/[^A-Z0-9]/g,'')}
+// OCR geeft kentekens vaak terug met spaties of streepjes (bijv. GBD-48-H).
+// Zoek daarom in de volledige herkende regel, niet in losse woorden.
+function extractDutchPlateCandidates(text){
+ const normalized=cleanPlate(text);
+ const found=new Set();
+ const formats=['LLDDDL','LLLDDL','DDLLLD','DDLLDD','LLDDLL','LLLLDD','DDDDLL','DLLLDD','LDDLLL','LDDDLL'];
+ const toLetter={'0':'O','1':'I','2':'Z','5':'S','6':'G','8':'B'};
+ const toDigit={'O':'0','Q':'0','D':'0','I':'1','L':'1','Z':'2','S':'5','G':'6','B':'8'};
+ for(let i=0;i<=normalized.length-6;i++){
+  const raw=normalized.slice(i,i+6);
+  if(isDutchPlateCandidate(raw)){found.add(raw);continue;}
+  // Corrigeer alleen veelvoorkomende OCR-verwisselingen op basis van
+  // de positie in een bestaand Nederlands kentekenpatroon.
+  for(const format of formats){
+   let candidate='';
+   for(let j=0;j<6;j++){
+    const ch=raw[j], want=format[j];
+    candidate+=want==='L'?(/[A-Z]/.test(ch)?ch:(toLetter[ch]||ch)):(/[0-9]/.test(ch)?ch:(toDigit[ch]||ch));
+   }
+   if(isDutchPlateCandidate(candidate))found.add(candidate);
+  }
+ }
+ return [...found];
+}
+
+// Gratis kentekenherkenning in de browser met Tesseract.js (geen betaalde OCR/API).
+let plateOcrWorkerPromise=null;
+async function getPlateOcrWorker(){
+ if(!window.Tesseract){
+  await new Promise((resolve,reject)=>{
+   const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+   script.onload=resolve;script.onerror=()=>reject(new Error('De gratis OCR-bibliotheek kon niet worden geladen. Controleer je internetverbinding.'));
+   document.head.appendChild(script);
+  });
+ }
+ if(!plateOcrWorkerPromise)plateOcrWorkerPromise=window.Tesseract.createWorker('eng',1,{logger:m=>{
+  const el=$('plateOcrStatus');if(el&&m.status==='recognizing text')el.textContent='Kentekenfoto wordt gelezen… '+Math.round((m.progress||0)*100)+'%';
+ }}).then(async worker=>{await worker.setParameters({tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789',preserve_interword_spaces:'1'});return worker;});
+ return plateOcrWorkerPromise;
+}
+let plateCropImage=null,plateCropObjectUrl=null;
+function cancelPlateCrop(){
+ const panel=$('plateCropPanel');if(panel)panel.style.display='none';
+ if(plateCropObjectUrl){URL.revokeObjectURL(plateCropObjectUrl);plateCropObjectUrl=null;}
+ plateCropImage=null;
+}
+function applyPlateCropZoom(){
+ const canvas=$('plateCropCanvas');if(!canvas)return;
+ canvas.style.width=(plateCropZoom*100)+'%';
+ const label=$('plateZoomLabel');if(label)label.textContent='Zoom '+Math.round(plateCropZoom*100)+'% · '+(plateCropPanMode?'foto verschuiven':'kader tekenen');
+}
+function setPlateCropMode(mode){
+ plateCropPanMode=mode==='pan';plateCropDrag=null;
+ const canvas=$('plateCropCanvas');if(canvas)canvas.style.touchAction=plateCropPanMode?'pan-x pan-y':'none';
+ applyPlateCropZoom();
+}
+function zoomPlateCrop(factor){
+ if(!plateCropImage)return;
+ plateCropZoom=Math.max(1,Math.min(4,plateCropZoom*factor));
+ if(plateCropZoom>1)setPlateCropMode('pan');else setPlateCropMode('draw');
+ applyPlateCropZoom();
+}
+function resetPlateCropZoom(){plateCropZoom=1;setPlateCropMode('draw');applyPlateCropZoom();const view=$('plateCropViewport');if(view){view.scrollLeft=0;view.scrollTop=0;}}
+function drawPlateCrop(){
+ const canvas=$('plateCropCanvas');if(!canvas||!plateCropImage)return;
+ const ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(plateCropImage,0,0,canvas.width,canvas.height);
+ if(plateCropRect){const r=plateCropRect;ctx.save();ctx.fillStyle='rgba(0,0,0,.42)';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.clearRect(r.x,r.y,r.w,r.h);ctx.drawImage(plateCropImage,r.x/plateCropScale,r.y/plateCropScale,r.w/plateCropScale,r.h/plateCropScale,r.x,r.y,r.w,r.h);ctx.strokeStyle='#00e5ff';ctx.lineWidth=Math.max(4,canvas.width/250);ctx.strokeRect(r.x,r.y,r.w,r.h);ctx.restore();}
+}
+function cropPointerPos(e){const c=$('plateCropCanvas'),r=c.getBoundingClientRect();return {x:Math.max(0,Math.min(c.width,(e.clientX-r.left)*c.width/r.width)),y:Math.max(0,Math.min(c.height,(e.clientY-r.top)*c.height/r.height))};}
+function initPlateCropCanvas(){
+ const c=$('plateCropCanvas');if(!c||c.dataset.bound)return;c.dataset.bound='1';
+ // iPhone/Safari: voorkom dat een sleepbeweging op het canvas de hele pagina laat scrollen.
+ c.style.touchAction='none';c.style.webkitUserSelect='none';c.style.userSelect='none';
+ const panel=$('plateCropPanel');if(panel){panel.style.touchAction='pan-y';panel.style.overscrollBehavior='contain';}
+ const begin=e=>{if(!plateCropImage||plateCropPanMode)return;e.preventDefault();plateCropDrag=cropPointerPos(e);plateCropRect={x:plateCropDrag.x,y:plateCropDrag.y,w:1,h:1};try{if(c.setPointerCapture&&e.pointerId!==undefined)c.setPointerCapture(e.pointerId);}catch(_){console.debug('[VVA]',_)}drawPlateCrop();};
+ const move=e=>{if(!plateCropDrag||plateCropPanMode)return;e.preventDefault();const q=cropPointerPos(e);plateCropRect={x:Math.min(q.x,plateCropDrag.x),y:Math.min(q.y,plateCropDrag.y),w:Math.abs(q.x-plateCropDrag.x),h:Math.abs(q.y-plateCropDrag.y)};drawPlateCrop();};
+ const finish=e=>{if(!plateCropDrag||plateCropPanMode)return;if(e&&e.cancelable)e.preventDefault();if(e&&typeof e.clientX==='number'){const q=cropPointerPos(e);plateCropRect={x:Math.min(q.x,plateCropDrag.x),y:Math.min(q.y,plateCropDrag.y),w:Math.abs(q.x-plateCropDrag.x),h:Math.abs(q.y-plateCropDrag.y)};}plateCropDrag=null;drawPlateCrop();};
+ c.addEventListener('pointerdown',begin,{passive:false});c.addEventListener('pointermove',move,{passive:false});
+ c.addEventListener('pointerup',finish,{passive:false});c.addEventListener('pointercancel',finish,{passive:false});
+ // Fallback voor Safari-versies die touch-scrolling toch aan de pagina doorgeven.
+ c.addEventListener('touchstart',e=>{if(!plateCropImage||plateCropPanMode||!e.touches.length)return;e.preventDefault();const t=e.touches[0],q=cropPointerPos(t);plateCropDrag=q;plateCropRect={x:q.x,y:q.y,w:1,h:1};drawPlateCrop();},{passive:false});
+ c.addEventListener('touchmove',e=>{if(!plateCropDrag||plateCropPanMode||!e.touches.length)return;e.preventDefault();const q=cropPointerPos(e.touches[0]);plateCropRect={x:Math.min(q.x,plateCropDrag.x),y:Math.min(q.y,plateCropDrag.y),w:Math.abs(q.x-plateCropDrag.x),h:Math.abs(q.y-plateCropDrag.y)};drawPlateCrop();},{passive:false});
+ c.addEventListener('touchend',e=>{if(!plateCropDrag||plateCropPanMode)return;if(e.cancelable)e.preventDefault();plateCropDrag=null;drawPlateCrop();},{passive:false});
+}
+
+let vehiclePhotoRequest=0;
+function clearVehiclePhoto(){
+ const panel=$('vehiclePhotoPanel'); if(panel)panel.style.display='none';
+ const img=$('vehiclePhoto');
+ if(img){img.removeAttribute('src');img.dataset.matchStatus='';img.dataset.sourceTitle='';}
+}
+function normalizePhotoToken(value){
+ return String(value||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+}
+async function updateVehiclePhoto(){
+ const make=v('make').trim(), model=v('model').trim();
+ if(!make||!model){clearVehiclePhoto();saveLastVehicle();return}
+ const request=++vehiclePhotoRequest;
+ const year=(v('first')||'').slice(0,4);
+ const query=[make,model,year].filter(Boolean).join(' ');
+ const panel=$('vehiclePhotoPanel'), img=$('vehiclePhoto');
+ $('vehiclePhotoTitle').textContent=[make,model,year].filter(Boolean).join(' ');
+ $('vehiclePhotoNote').textContent='Foto zoeken op uitsluitend merk, type en bouwjaar…';
+ panel.style.display='block';
+ img.removeAttribute('src');
+ img.dataset.matchStatus='';
+ img.dataset.sourceTitle='';
+ try{
+  const url='https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch='+encodeURIComponent('filetype:bitmap '+query)+'&gsrnamespace=6&gsrlimit=30&prop=imageinfo&iiprop=url&iiurlwidth=900&format=json&origin=*';
+  const response=await fetch(url);
+  if(!response.ok)throw new Error('Afbeeldingendatabase niet bereikbaar');
+  const data=await response.json();
+  if(request!==vehiclePhotoRequest)return;
+  const pages=Object.values(data.query?.pages||{});
+  const makeTokens=normalizePhotoToken(make).split(' ').filter(t=>t.length>1);
+  const modelTokens=normalizePhotoToken(model).split(' ').filter(t=>t.length>1);
+  const yearToken=year && Number(year)>=2000 ? year : '';
+  const candidates=pages.map(p=>{
+    const title=normalizePhotoToken((p.title||'').replace(/^file /,''));
+    const hasMake=makeTokens.every(t=>title.includes(t));
+    const hasModel=modelTokens.every(t=>title.includes(t));
+    const hasYear=!yearToken||title.includes(yearToken);
+    const score=(hasMake?5:0)+(hasModel?8:0)+(hasYear?5:0);
+    return {page:p,score,hasYear};
+  }).filter(x=>x.score>=13&&x.page.imageinfo?.[0]?.thumburl);
+  candidates.sort((a,b)=>b.score-a.score);
+  const chosen=candidates[0];
+  if(!chosen){
+    $('vehiclePhotoNote').textContent='Geen passende foto gevonden op basis van merk, type en bouwjaar. Er wordt bewust geen willekeurige auto getoond.';
+    img.dataset.matchStatus='not-found';
+    saveLastVehicle();
+    return;
+  }
+  img.dataset.matchStatus='model-match';
+  img.dataset.sourceTitle=chosen.page.title||'';
+  img.src=chosen.page.imageinfo[0].thumburl;
+  img.onload=()=>{
+    if(request!==vehiclePhotoRequest)return;
+    $('vehiclePhotoNote').textContent='Foto gezocht op merk, type en bouwjaar: '+(chosen.page.title||'Wikimedia Commons')+'. Dit is een passende modelafbeelding, geen bewijsfoto van de individuele auto.';
+    saveLastVehicle();
+  };
+  img.onerror=()=>{
+    if(request!==vehiclePhotoRequest)return;
+    img.dataset.matchStatus='not-found';
+    $('vehiclePhotoNote').textContent='De gevonden afbeelding kon niet worden geladen. Er wordt geen andere, mogelijk verkeerde auto getoond.';
+    saveLastVehicle();
+  };
+ }catch(e){
+  if(request===vehiclePhotoRequest){
+    img.dataset.matchStatus='not-found';
+    $('vehiclePhotoNote').textContent='Geen passende foto beschikbaar. De voertuiggegevens zijn wel opgehaald.';
+    saveLastVehicle();
+  }
+ }
+}
+
+let rdwLookupSequence=0;
+let vvaEvLookupSequence=0;
+let vvaEvVehicleKey='';
+function clearVehicleEvData(nextPlate=''){
+ const idsToClear=['evPlate','evMileage','evMotorPower','evGrossKwh','evReferenceKwh','evMeasuredKwh','evSoh','evWltp','evRealRange','evConsumption','evAcPower','evDcPower','evTestDate','evTestSource','evNotes','evTestMethod','evTester','evCellMin','evCellMax','evBatteryTemp','evFaultCodes','evReportReference','battery','rdwBatteryNet','rdwAcCharge','rdwDcCharge','rdwEvConsumption','rdwEvSpecSource'];
+ idsToClear.forEach(id=>{if($(id))$(id).value='';});
+ if($('evPlate'))$('evPlate').value=nextPlate;
+ if($('evSpecLookupStatus'))$('evSpecLookupStatus').textContent='EV-gegevens worden opnieuw bepaald voor het actuele kenteken. Oude voertuigwaarden zijn gewist.';
+ window.vvaEvCandidateRecords=[];window.vvaEvCandidateContext=null;window.vvaSelectedEvVariantLabel='';
+ vvaEvVehicleKey=nextPlate;vvaEvLookupSequence++;
+}
+
+async function fetchRdwJsonWithFallback(url){
+ const parsed=new URL(url);
+ const dataset=(parsed.pathname.match(/\/resource\/([a-z0-9-]+)\.json$/i)||[])[1];
+ const plate=parsed.searchParams.get('kenteken')||cleanPlate(v('plate'));
+ if(!dataset||!plate)throw Error('RDW-opvraag bevat geen geldige dataset of kenteken.');
+ const workerUrl='https://vva-ai-kenteken.vangompelruud.workers.dev/rdw?dataset='+encodeURIComponent(dataset)+'&kenteken='+encodeURIComponent(plate);
+ let lastError=null;
+ // Eerst via de beveiligde VVA Worker: hiermee vermijden we CORS-problemen op iPhone/Safari.
+ try{
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),20000);
+  let response;
+  try{
+   response=await fetch(workerUrl,{method:'GET',cache:'no-store',credentials:'omit',signal:controller.signal,headers:{'Accept':'application/json'}});
+  }finally{clearTimeout(timer);}
+  const payload=await response.json().catch(()=>({}));
+  if(!response.ok)throw Error(payload.error||('VVA RDW-koppeling HTTP '+response.status));
+  if(!Array.isArray(payload.data))throw Error('VVA RDW-koppeling gaf geen geldige gegevenslijst terug.');
+  return {data:payload.data,source:'RDW via beveiligde VVA-koppeling'};
+ }catch(err){lastError=err;}
+ // Terugval: rechtstreeks naar de officiële openbare RDW-API.
+ try{
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),20000);
+  let response;
+  try{
+   response=await fetch(url,{method:'GET',cache:'no-store',credentials:'omit',signal:controller.signal,headers:{'Accept':'application/json'}});
+  }finally{clearTimeout(timer);}
+  if(!response.ok)throw Error('RDW Open Data HTTP '+response.status);
+  const data=await response.json();
+  if(!Array.isArray(data))throw Error('RDW gaf geen JSON-lijst terug.');
+  return {data,source:'RDW Open Data rechtstreeks'};
+ }catch(err){lastError=err;}
+ throw Error('RDW-opvraging mislukt. Controleer of de VVA Cloudflare Worker is bijgewerkt en probeer opnieuw. Technische melding: '+(lastError?.message||'onbekende fout'));
+}
+
+async function lookupRDW(){
+ const requestId=++rdwLookupSequence;
+ const plate=cleanPlate(v('plate'));
+ if(!plate){$('status').textContent='Vul eerst een kenteken in.';return}
+ $('plate').value=plate;
+ clearVehicleEvData(plate);
+ $('status').textContent='RDW-voertuiggegevens en brandstofgegevens worden opgehaald via de beveiligde VVA-koppeling…';clearVehiclePhoto();clearEnergyResults('Voertuig gewijzigd; zoek laadpunten of tankstations opnieuw.');
+ const clear=['importStatus','apkStatus','make','model','first','nlfirst','km','category','body','color','fuel','power','epower','battery','range','mass','catalogue','apk','co2','emission','seats','doors','cylinders','displacement','massEmpty','maxMass','towBraked','towUnbraked','length','width','height','wheelbase','euroCategory','vehicleType','regDate','grossBpmRdw','fuelCombined','fuelCity','fuelOutside','co2Weighted','emissionCode','electricPower','hybridClass','odometerJudgement','odometerYear','evDriveType','rdwBatteryNet','rdwAcCharge','rdwDcCharge','rdwEvConsumption','rdwEvSpecSource'];
+ clear.forEach(id=>$(id).value='');syncMarketProfile();$('rdwsource').value='Bezig…';
+ try{
+  const mainUrl='https://opendata.rdw.nl/resource/m9d7-ebf2.json?kenteken='+encodeURIComponent(plate)+'&$limit=1';
+  const mainResult=await fetchRdwJsonWithFallback(mainUrl);
+  const rows=mainResult.data;
+  if(requestId!==rdwLookupSequence)return;
+  if(!rows.length){$('rdwsource').value='Niet gevonden';$('status').textContent='Geen voertuig gevonden voor dit kenteken.';return}
+  const d=rows[0],pick=(obj,...keys)=>{for(const k of keys)if(obj&&obj[k]!==undefined&&obj[k]!==null&&obj[k]!=='')return obj[k];return ''};
+  const setIf=(id,val)=>{if(val!==''&&val!==null&&val!==undefined)set(id,val)};
+  setIf('make',pick(d,'merk'));setIf('model',pick(d,'handelsbenaming'));
+  setIf('first',dateValue(pick(d,'datum_eerste_toelating')));
+  setIf('nlfirst',dateValue(pick(d,'datum_eerste_tenaamstelling_in_nederland')));
+  setIf('category',pick(d,'voertuigsoort'));setIf('body',pick(d,'inrichting'));
+  setIf('color',pick(d,'eerste_kleur'));setIf('mass',pick(d,'massa_rijklaar'));
+  setIf('massEmpty',pick(d,'massa_ledig_voertuig'));setIf('catalogue',pick(d,'catalogusprijs'));
+  setIf('apk',dateValue(pick(d,'vervaldatum_apk')));
+  setIf('seats',pick(d,'aantal_zitplaatsen'));setIf('doors',pick(d,'aantal_deuren'));
+  setIf('cylinders',pick(d,'aantal_cilinders'));setIf('displacement',pick(d,'cilinderinhoud'));
+  setIf('maxMass',pick(d,'toegestane_maximum_massa_voertuig'));
+  setIf('towBraked',pick(d,'maximum_trekken_massa_geremd'));
+  setIf('towUnbraked',pick(d,'maximum_massa_trekken_ongeremd'));
+  setIf('length',pick(d,'lengte'));setIf('width',pick(d,'breedte'));setIf('height',pick(d,'hoogte_voertuig'));
+  setIf('wheelbase',pick(d,'wielbasis'));setIf('euroCategory',pick(d,'europese_voertuigcategorie'));
+  setIf('vehicleType',[pick(d,'type'),pick(d,'variant'),pick(d,'uitvoering')].filter(Boolean).join(' / '));
+  setIf('regDate',dateValue(pick(d,'datum_tenaamstelling')));setIf('grossBpmRdw',pick(d,'bruto_bpm'));
+  setIf('odometerJudgement',pick(d,'tellerstandoordeel'));setIf('odometerYear',pick(d,'jaar_laatste_registratie_tellerstand'));
+  let fuelNote='Brandstofdataset niet opgehaald';
+  try{
+   const fuelUrl='https://opendata.rdw.nl/resource/8ys7-d773.json?kenteken='+encodeURIComponent(plate)+'&$limit=10';
+   const fuelResult=await fetchRdwJsonWithFallback(fuelUrl);
+   const fuelRows=fuelResult.data;
+   if(requestId!==rdwLookupSequence)return;
+   if(fuelRows.length){
+    const pickFuel=(obj,...keys)=>{for(const k of keys)if(obj&&obj[k]!==undefined&&obj[k]!==null&&obj[k]!=='')return obj[k];return ''};
+    const fuels=fuelRows.map(f=>String(pickFuel(f,'brandstof_omschrijving')||'').trim()).filter(Boolean);
+    const hybridClasses=fuelRows.map(f=>String(pickFuel(f,'klasse_hybride_elektrisch_voertuig')||'').trim()).filter(Boolean);
+    const hybridClass=hybridClasses.find(Boolean)||'';
+    const isPhev=/^OVC-HEV$/i.test(hybridClass);
+    const isFuelCell=/FCHV/i.test(hybridClass);
+    const isElectric=fuels.some(x=>/elektriciteit|electric/i.test(x));
+    const driveType=isPhev?'PHEV – plug-inhybride':(isFuelCell?'Brandstofcel-elektrisch':(isElectric?'BEV – volledig elektrisch':''));
+    const primary=fuelRows.find(f=>/elektriciteit|electric/i.test(String(pickFuel(f,'brandstof_omschrijving'))))||fuelRows[0];
+    const combustion=fuelRows.find(f=>!/elektriciteit|electric/i.test(String(pickFuel(f,'brandstof_omschrijving'))))||fuelRows[0];
+    if(driveType)setIf('evDriveType',driveType);
+    setIf('fuel',fuels.join(' + '));
+    // RDW publishes separate fuel rows. Use electric power from the electric row,
+    // combustion power/consumption from the corresponding fuel row.
+    setIf('power',pickFuel(combustion,'nettomaximumvermogen'));
+    const electricPower=pickFuel(primary,'netto_max_vermogen_elektrisch','netto_maximumvermogen_elektrisch');
+    setIf('electricPower',electricPower);setIf('epower',electricPower);
+    const rdwWltpRange=isPhev
+      ?pickFuel(primary,'actie_radius_extern_opladen_wltp','actieradius_extern_opladen_wltp','actieradius_elektrisch_wltp')
+      :pickFuel(primary,'actieradius_elektrisch_wltp','elektrische_actieradius_wltp','wltp_actieradius','actieradius_elektrisch');
+    setIf('range',rdwWltpRange);
+    const rdwWhKm=isPhev
+      ?pickFuel(primary,'elektrisch_verbruik_extern_opladen_wltp','elektrisch_verbruik_wltp')
+      :pickFuel(primary,'elektriciteitsverbruik_volledig_elektrisch','elektrisch_verbruik_wltp','elektrisch_verbruik');
+    if(rdwWhKm&&$('evConsumption')&&!v('evConsumption'))$('evConsumption').value=(Number(String(rdwWhKm).replace(',','.'))/10).toFixed(1);
+    setIf('fuelCombined',pickFuel(combustion,'brandstofverbruik_gecombineerd'));
+    setIf('fuelCity',pickFuel(combustion,'brandstofverbruik_stad'));setIf('fuelOutside',pickFuel(combustion,'brandstofverbruik_buiten'));
+    setIf('co2',pickFuel(combustion,'emissie_co2_gecombineerd_wltp','co2_uitstoot_gecombineerd'));
+    setIf('co2Weighted',pickFuel(combustion,'co2_uitstoot_gewogen','elektriciteitsverbruik_gewogen_gecombineerd'));setIf('emission',pickFuel(combustion,'emissiecode_omschrijving'));
+    setIf('emissionCode',pickFuel(combustion,'milieuklasse_eg_goedkeuring_licht','milieuklasse_eg_goedkeuring_zwaar'));
+    setIf('hybridClass',hybridClass);
+    fuelNote='RDW-brandstofgegevens opgehaald'+(driveType?' – '+driveType:'');
+   }
+  }catch(fuelError){fuelNote='Brandstofdataset niet bereikbaar'}
+  if(requestId!==rdwLookupSequence)return;
+  $('rdwsource').value='RDW Open Data – basis + brandstof';
+  updateDerivedRdw();
+  syncMarketProfile();
+  autoFillEvFromVehicle('RDW Open Data');
+  lookupEvSpecsFromDataset(requestId,plate).then(()=>{if(requestId===rdwLookupSequence&&cleanPlate(v('plate'))===plate)syncEvSpecsToRdw();}).catch(()=>{});
+  $('status').textContent='RDW-gegevens opgehaald. '+fuelNote+'. Batterijcapaciteit en laadvermogen worden alleen aangevuld uit een passende technische bron; batterijgezondheid vereist een echte meting.';
+  await updateVehiclePhoto();if(requestId!==rdwLookupSequence)return;saveLastVehicle();await lookupRecalls();
+ }catch(e){
+  if(requestId!==rdwLookupSequence)return;
+  let restored=false;
+  try{
+   const cache=readStore('vva_vehicle_cache',{});
+   const saved=cache[plate];
+   if(saved&&saved.fields){Object.entries(saved.fields).forEach(([id,value])=>{if($(id))$(id).value=value??'';});restored=true;}if(restored)syncMarketProfile();
+  }catch(cacheError){}
+  $('rdwsource').value=restored?'Opgeslagen voertuiggegevens':'Ophalen mislukt';
+  $('status').textContent=restored
+   ?'RDW-verbinding niet beschikbaar. De laatst succesvol opgehaalde gegevens voor dit kenteken zijn teruggezet ('+e.message+'). Controleer de actualiteit zodra RDW weer bereikbaar is.'
+   :'Kentekenopvraag mislukt: RDW en de alternatieve verbinding zijn niet bereikbaar. Voor dit kenteken staan nog geen eerder opgehaalde gegevens op dit apparaat ('+e.message+').';
+  updateEnergyVehicleHint();
+ }
+}
+async function lookupRecalls(){
+ const plate=cleanPlate(v('plate'));
+ if(!plate){$('recallSummary').textContent='Vul eerst een kenteken in.';return}
+ $('recallSummary').textContent='RDW-terugroepregister wordt geraadpleegd…';$('recallList').innerHTML='';$('recallsData').value='';
+ try{
+  const statusUrl='https://opendata.rdw.nl/resource/t49b-isb7.json?kenteken='+encodeURIComponent(plate)+'&$limit=100';
+  const sr=await fetch(statusUrl);
+  if(!sr.ok)throw Error('Statusregister HTTP '+sr.status);
+  const statuses=await sr.json();
+  if(!statuses.length){$('recallSummary').textContent='Geen terugroepacties gevonden voor dit kenteken in het RDW-statusregister.';$('recallsData').value='[]';return}
+  const refs=[...new Set(statuses.map(x=>x.referentiecode_rdw).filter(Boolean))];
+  const detailRows=[];
+  for(const ref of refs){
+   const url='https://opendata.rdw.nl/resource/j9yg-7rg9.json?referentiecode_rdw='+encodeURIComponent(ref)+'&$limit=5';
+   const r=await fetch(url);if(r.ok){const a=await r.json();detailRows.push(...a)}
+  }
+  const riskRows=[];
+  for(const ref of refs){
+   try{const r=await fetch('https://opendata.rdw.nl/resource/9ihi-jgpf.json?referentiecode_rdw='+encodeURIComponent(ref)+'&$limit=10');if(r.ok)riskRows.push(...await r.json())}catch(_){console.debug('[VVA]',_)}
+  }
+  const records=statuses.map(st=>{
+   const d=detailRows.find(x=>x.referentiecode_rdw===st.referentiecode_rdw)||{};
+   const risk=riskRows.filter(x=>x.referentiecode_rdw===st.referentiecode_rdw);
+   const code=String(st.code_status||'').toUpperCase(); const statusText=String(st.status||'').toLowerCase(); const open=code==='O'||statusText.includes('openstaand');
+   return {reference:st.referentiecode_rdw||'',status:open?'Openstaand':'Herstel gemeld',producerCode:d.referentiecode_producent||'',producer:d.meldende_producent_distributeur||'',defect:d.omschrijving_defect||'Detailomschrijving niet beschikbaar in RDW-open data',category:d.categorie_defect||'',consequences:d.materi_le_gevolgen||d.materiele_gevolgen||'',repair:d.beschrijving_van_het_herstel||'',risk:d.risicobeoordeling_rdw||'',riskDetails:risk.map(x=>x.mogelijk_gevaar||x.code_mogelijk_gevaar||'').filter(Boolean).join('; '),remarks:d.opmerkingen_rdw||'',published:d.publicatiedatum_rdw_dt||'',more:d.meer_informatie_op_internet||'',phone:d.meer_informatie_via_telefoonnummer||''};
+  });
+  $('recallsData').value=JSON.stringify(records);
+  const openCount=records.filter(x=>x.status==='Openstaand').length;
+  $('recallSummary').innerHTML='<b>'+openCount+' openstaand(e) van '+records.length+' geregistreerde terugroepactie(s)</b><br>Controle uitgevoerd op '+new Date().toLocaleString('nl-NL')+'.';
+  $('recallList').innerHTML=records.map((x,i)=>'<article class="result" style="margin-top:12px;border-left:5px solid '+(x.status==='Openstaand'?'#c58a00':'#27804b')+'"><h3>Terugroepactie '+(i+1)+' – '+esc(x.status)+'</h3><p><b>RDW-referentie:</b> '+esc(x.reference)+'</p><p><b>Referentiecode producent:</b> '+esc(x.producerCode||'Niet beschikbaar')+'</p><p><b>Producent/distributeur:</b> '+esc(x.producer||'Niet beschikbaar')+'</p><p><b>Categorie defect:</b> '+esc(x.category||'Niet beschikbaar')+'</p><p><b>Omschrijving defect:</b> '+esc(x.defect||'Niet beschikbaar')+'</p><p><b>Materiële gevolgen:</b> '+esc(x.consequences||'Niet beschikbaar')+'</p><p><b>Risico RDW:</b> '+esc(x.risk||x.riskDetails||'Niet beschikbaar')+'</p><p><b>Herstel:</b> '+esc(x.repair||'Niet beschikbaar')+'</p>'+(x.remarks?'<p><b>Opmerkingen RDW:</b> '+esc(x.remarks)+'</p>':'')+(x.more?'<p><a href="'+esc(x.more)+'" target="_blank" rel="noopener">Meer informatie fabrikant</a></p>':'')+(x.phone?'<p><b>Telefoon:</b> '+esc(x.phone)+'</p>':'')+'</article>').join('');
+ }catch(e){$('recallSummary').textContent='Terugroepacties ophalen is niet gelukt ('+e.message+'). Probeer opnieuw of controleer rechtstreeks via de RDW-kentekencheck.'}
+}
+async function checkVIN(){
+ const vin=String(v('vin')||'').toUpperCase().replace(/[\s-]/g,'');
+ $('vin').value=vin;
+ const status=$('status');
+ if(!vin){status.textContent='Vul eerst het VIN/chassisnummer in.';return}
+ if(vin.length!==17){status.textContent='Ongeldig VIN: een standaard VIN bevat precies 17 tekens. Je hebt '+vin.length+' tekens ingevuld.';return}
+ if(!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)){status.textContent='Ongeldig VIN: gebruik alleen letters en cijfers. De letters I, O en Q zijn niet toegestaan.';return}
+ if(/^0{3}/.test(vin)){status.textContent='Controleer het VIN: de eerste drie tekens (fabrikantcode/WMI) lijken niet geldig.';return}
+ status.textContent='VIN-database wordt geraadpleegd…';clearVehiclePhoto();
+ try{
+  const response=await fetch('https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/'+encodeURIComponent(vin)+'?format=json');
+  if(!response.ok)throw new Error('VIN-database antwoordde met HTTP '+response.status);
+  const data=await response.json();
+  const x=data.Results&&data.Results[0];
+  if(!x)throw new Error('Geen decodeergegevens ontvangen.');
+  const has=(value)=>value!==undefined&&value!==null&&String(value).trim()!==''&&String(value).trim()!=='Not Applicable';
+  const put=(id,value)=>{if(has(value))set(id,String(value).trim())};
+  put('make',x.Make);
+  put('model',x.Model);
+  put('category',x.VehicleType);
+  put('body',x.BodyClass);
+  put('fuel',x.FuelTypePrimary);
+  put('vehicleType',x.Trim);
+  put('cylinders',x.EngineCylinders);
+  put('displacement',x.DisplacementCC);
+  put('seats',x.NumberOfSeats);
+  put('doors',x.Doors);
+  put('power',x.EngineKW);
+  put('euroCategory',x.VehicleType);
+  const year=has(x.ModelYear)?x.ModelYear:'';
+  const decoded=!!(has(x.Make)||has(x.Model));
+  if(!decoded){
+   status.textContent='De VIN-database heeft dit chassisnummer herkend, maar geen merk of model teruggegeven. Dit komt voor bij sommige Europese voertuigen.';
+   return;
+  }
+  autoFillEvFromVehicle('VIN-decoder (NHTSA)');
+  status.textContent='VIN-opvraag voltooid. '+[x.Make,x.Model,year].filter(has).join(' ')+' ingevuld waar beschikbaar. Beschikbare EV-gegevens zijn overgenomen; controleer de gegevens. Europese voertuiggegevens en batterijgegevens kunnen beperkt zijn.';updateEnergyVehicleHint();saveLastVehicle();await updateVehiclePhoto();
+ }catch(error){
+  status.textContent='VIN-opvraag mislukt: '+(error&&error.message?error.message:'verbinding met VIN-database niet beschikbaar')+'. Probeer het later opnieuw of vul de gegevens handmatig in.';
+ }
+}
+
+// Tankstations en laadpunten: locatie via GPS of handmatige plaats/postcode.
+
+function addGoogleMapsLocationButton(){
+ const st=$('energyStatus');
+ let b=$('googleMapsLocationButton');
+ if(!b){b=document.createElement('button');b.id='googleMapsLocationButton';b.type='button';b.className='secondary';b.style.marginTop='8px';b.textContent='Bekijk locatie in Google Maps';b.onclick=()=>{if(energyPoint)window.open('https://www.google.com/maps/search/?api=1&query='+energyPoint.lat+','+energyPoint.lon,'_blank','noopener')};st.insertAdjacentElement('afterend',b)}
+}
+function isValidDutchHistoryPlate(value){
+ const p=String(value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+ // Nederlandse kentekens hebben zes tekens; korte invoer zoals G, GB of GBD4 is geen kenteken.
+ return p.length===6 && /[A-Z]/.test(p) && /[0-9]/.test(p);
+}
+function saveLastVehicle(){
+ const vehicleFields=['plate','vin','make','model','first','km','category','body','color','fuel','power','epower','battery','range','mass','catalogue','apk','co2','emission','nlfirst','seats','doors','cylinders','displacement','massEmpty','maxMass','towBraked','towUnbraked','length','width','height','wheelbase','euroCategory','vehicleType','regDate','grossBpmRdw','fuelCombined','fuelCity','fuelOutside','co2Weighted','emissionCode','electricPower','hybridClass','odometerJudgement','odometerYear','importStatus','apkStatus','rdwsource','recallsData'];
+ const fields={};vehicleFields.forEach(id=>fields[id]=v(id));
+ const clean=String(v('plate')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+ const validPlate=isValidDutchHistoryPlate(clean);
+ const data={...fields,fields,plate:validPlate?clean:'',vin:v('vin'),make:v('make'),model:v('model'),year:(v('first')||'').slice(0,4),photo:($('vehiclePhoto')?.dataset.matchStatus==='model-match'?$('vehiclePhoto').src:''),photoSource:($('vehiclePhoto')?.dataset.sourceTitle||''),photoMatch:($('vehiclePhoto')?.dataset.matchStatus||'not-found'),savedAt:new Date().toISOString()};
+ if(!data.plate&&!data.vin)return;
+ try{
+  localStorage.setItem('vva_last_vehicle',JSON.stringify(data));
+  if(validPlate){let cache=readStore('vva_vehicle_cache',{});cache[data.plate]=data;const keys=Object.keys(cache).sort((a,b)=>String(cache[b]?.savedAt||'').localeCompare(String(cache[a]?.savedAt||'')));for(const key of keys.slice(20))delete cache[key];localStorage.setItem('vva_vehicle_cache',JSON.stringify(cache));}
+  let history=readStore('vva_plate_history',[]);
+  history=history.filter(x=>isValidDutchHistoryPlate(x.plate));
+  if(data.plate){
+   history=history.filter(x=>String(x.plate).toUpperCase().replace(/[^A-Z0-9]/g,'')!==data.plate);
+   history.unshift({plate:data.plate,make:data.make,model:data.model,year:data.year,vin:data.vin,savedAt:data.savedAt});
+  }
+  localStorage.setItem('vva_plate_history',JSON.stringify(history.slice(0,5)));
+ }catch(e){console.debug('[VVA]',e)}
+ renderLastVehicle();renderVehicleHistory();
+}
+function renderLastVehicle(){
+ // De aparte kaart met alleen het laatst opgezochte voertuig is bewust verwijderd.
+ renderVehicleHistory();
+}
+function renderVehicleHistory(){
+ const panel=$('vehicleHistoryPanel'),list=$('vehicleHistoryList');if(!panel||!list)return;
+ try{
+  let a=readStore('vva_plate_history',[]);
+  a=a.filter(x=>isValidDutchHistoryPlate(x.plate)).slice(0,5);
+  localStorage.setItem('vva_plate_history',JSON.stringify(a));
+  panel.style.display=a.length?'block':'none';
+  // Geschiedenis bevat uitsluitend tekst; voertuigfoto's blijven alleen bij het actuele voertuig zichtbaar.
+  a=a.map(x=>({plate:x.plate,make:x.make||'',model:x.model||'',year:x.year||'',vin:x.vin||'',savedAt:x.savedAt||''}));
+  localStorage.setItem('vva_plate_history',JSON.stringify(a));
+  list.innerHTML=a.map(x=>'<div class="history-item" style="display:flex;align-items:center;gap:14px;padding:14px;margin:8px 0;border:1px solid #d7e4f4;border-radius:12px;background:linear-gradient(135deg,#f8fbff,#edf5ff)">'+
+   '<div style="flex:1;min-width:0"><b>'+esc([x.make,x.model,x.year].filter(Boolean).join(' ')||'Voertuig')+'</b><small>Kenteken: '+esc(x.plate)+'</small></div><button type="button" class="secondary" data-history-plate="'+esc(x.plate)+'">Gegevens opnieuw tonen</button></div>').join('');
+ }catch(e){console.debug('[VVA]',e)}
+}
+async function loadHistoryPlate(plate){
+ const selected=String(plate||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+ if(!isValidDutchHistoryPlate(selected))return;
+ try{
+  const history=readStore('vva_plate_history',[]);
+  if(!history.some(item=>String(item.plate||'').toUpperCase().replace(/[^A-Z0-9]/g,'')===selected))return;
+  $('plate').value=selected;
+  $('vin').value='';
+  clearEnergyResults('Kenteken gewijzigd; zoek laadpunten of tankstations opnieuw.');
+  window.scrollTo({top:0,behavior:'smooth'});
+  await lookupRDW();
+ }catch(e){$('status').textContent='Het bewaarde kenteken kon niet opnieuw worden opgezocht.';}
+}
+
+async function restoreLastVehicle(){
+ try{
+  const d=readStore('vva_last_vehicle',null);if(!d)return;
+  const fields=d.fields||null;
+  if(fields){Object.entries(fields).forEach(([id,value])=>{if($(id))$(id).value=value??'';});}
+  else {$('plate').value=d.plate||'';$('vin').value=d.vin||'';$('make').value=d.make||'';$('model').value=d.model||'';}
+  if(d.photo&&d.photoMatch==='model-match'){$('vehiclePhotoPanel').style.display='block';$('vehiclePhoto').src=d.photo;$('vehiclePhoto').dataset.matchStatus='model-match';$('vehiclePhoto').dataset.sourceTitle=d.photoSource||'';$('vehiclePhotoTitle').textContent=[d.make,d.model,d.year].filter(Boolean).join(' ');$('vehiclePhotoNote').textContent='Opgeslagen passende modelafbeelding. Dit is geen bewijsfoto van de individuele auto.'}
+  updateEnergyVehicleHint();
+  const hasDetails=fields&&Object.values(fields).some(x=>String(x||'').trim());
+  if(!hasDetails&&d.plate){$('status').textContent='Oud opgeslagen kenteken gevonden. De voertuiggegevens worden opnieuw bij RDW opgehaald…';await lookupRDW();}
+  else $('status').textContent='Alle bewaarde voertuiggegevens zijn teruggezet. Je kunt direct verder werken.';
+ }catch(e){$('status').textContent='De bewaarde voertuiggegevens konden niet worden teruggezet. Zoek het kenteken opnieuw op.';}
+}
+
+// Betrouwbare tikbediening op iPhone/iPad voor laatst voertuig en kentekenhistorie.
+document.addEventListener('click',function(event){
+ const restore=event.target.closest('#restoreLastVehicleButton');
+ if(restore){event.preventDefault();restoreLastVehicle();return;}
+ const historyButton=event.target.closest('[data-history-plate]');
+ if(historyButton){event.preventDefault();event.stopPropagation();loadHistoryPlate(historyButton.getAttribute('data-history-plate'));}
+});
+document.addEventListener('DOMContentLoaded',function(){
+ const b=document.getElementById('restoreLastVehicleButton');
+ if(b){b.style.minHeight='48px';b.style.touchAction='manipulation';b.style.pointerEvents='auto';}
+});
+function clearEnergyResults(message){
+ const results=$('energyResults'),charging=$('chargingPriceSummary'),fuelBox=$('fuelPriceSummary');
+ if(results)results.innerHTML='';
+ const mapBox=$('energyMap');if(mapBox){mapBox.style.display='none';mapBox.innerHTML='';}
+ if(charging){charging.innerHTML='';charging.style.display='none';}
+ if(fuelBox){fuelBox.innerHTML='';fuelBox.style.display='none';}
+ if(message&&$('energyStatus'))$('energyStatus').textContent=message;
+}
+let energyPoint=null;
+let energyGpsAttempted=false;
+async function fetchOverpass(query){
+ const endpoints=[
+  'https://ovp.dresel.systems/api/interpreter',
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter'
+ ];
+ let lastError=null;
+ for(const endpoint of endpoints){
+  try{
+   const controller=new AbortController();
+   const timer=setTimeout(()=>controller.abort(),45000);
+   const response=await fetch(endpoint+'?data='+encodeURIComponent(query),{signal:controller.signal,headers:{'Accept':'application/json'}});
+   clearTimeout(timer);
+   if(!response.ok)throw new Error('HTTP '+response.status);
+   return await response.json();
+  }catch(error){lastError=error;}
+ }
+ throw new Error('Alle OpenStreetMap-servers zijn tijdelijk niet bereikbaar ('+(lastError?.message||'onbekende fout')+'). Probeer het later opnieuw.');
+}
+
+function updateEnergyVehicleHint(){const f=(v('fuel')||'').toLowerCase();const electric= f.includes('elektr')||f.includes('electric');$('energyVehicleHint').textContent='Herkend voertuig: '+[v('make'),v('model')].filter(Boolean).join(' ')+' · Brandstof: '+(v('fuel')||'nog niet bekend')+'. '+(electric?'Laadpunten worden getoond.':'Tankstations worden getoond; bij een plug-in hybride kunnen beide relevant zijn.');}
+function haversineKm(a,b){const r=6371,dLat=(b.lat-a.lat)*Math.PI/180,dLon=(b.lon-a.lon)*Math.PI/180,x=Math.sin(dLat/2)**2+Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLon/2)**2;return 2*r*Math.asin(Math.sqrt(x));}
+// VVA CHECK GOOGLE MAPS: vervang de tekst hieronder door de nieuwe, domein- en API-beperkte browser-API-sleutel.
+const VVA_GOOGLE_MAPS_API_KEY='AIzaSyBn-xyzSQVXCqyOTsRZ99XlCtaZK4HwzMg';
+let googleMapsLoaderPromise=null;
+function getGoogleMapsKey(){return VVA_GOOGLE_MAPS_API_KEY.startsWith('AIza')?VVA_GOOGLE_MAPS_API_KEY:'';}
+function loadGoogleMaps(){
+ const key=getGoogleMapsKey();if(!key)return Promise.reject(new Error('Google Maps is nog niet geconfigureerd. Vul de beperkte API-sleutel in de VVA_GOOGLE_MAPS_API_KEY-instelling in het index.html-bestand in.'));
+ if(window.google?.maps?.importLibrary)return Promise.resolve(window.google.maps);
+ if(googleMapsLoaderPromise)return googleMapsLoaderPromise;
+ googleMapsLoaderPromise=new Promise((resolve,reject)=>{
+  const old=document.querySelector('script[data-vva-google-maps]');if(old)old.remove();
+  const script=document.createElement('script');script.dataset.vvaGoogleMaps='1';script.async=true;script.defer=true;
+  script.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(key)+'&v=weekly&loading=async';
+  script.onload=()=>window.google?.maps?.importLibrary?resolve(window.google.maps):reject(new Error('Google Maps is geladen, maar de Maps-bibliotheek ontbreekt.'));
+  script.onerror=()=>{googleMapsLoaderPromise=null;reject(new Error('Google Maps kon niet laden. Controleer de API-sleutel, websitebeperking en ingeschakelde API’s.'))};
+  document.head.appendChild(script);
+ });return googleMapsLoaderPromise;
+}
+async function searchGoogleChargingStations(){
+ await loadGoogleMaps();
+ const {Map}=await google.maps.importLibrary('maps');
+ const {Place}=await google.maps.importLibrary('places');
+ const center={lat:energyPoint.lat,lng:energyPoint.lon};
+ const request={fields:['displayName','location','formattedAddress','googleMapsURI','id','primaryType'],locationRestriction:{center,radius:10000},includedPrimaryTypes:['electric_vehicle_charging_station'],maxResultCount:20};
+ const response=await Place.searchNearby(request);const places=response.places||[];
+ const items=places.map(place=>{
+  const loc=place.location;if(!loc)return null;
+  const lat=typeof loc.lat==='function'?loc.lat():loc.lat,lon=typeof loc.lng==='function'?loc.lng():loc.lng;
+  if(!Number.isFinite(lat)||!Number.isFinite(lon))return null;
+  return {name:place.displayName?.text||place.displayName||'Laadstation',address:place.formattedAddress||'Adres niet beschikbaar',lat,lon,distance:haversineKm(energyPoint,{lat,lon}),price:null,operator:'',power:'',connectors:'',googleMapsURI:place.googleMapsURI||('https://www.google.com/maps/search/?api=1&query='+lat+','+lon),source:'Google Maps'};
+ }).filter(Boolean).sort((a,b)=>a.distance-b.distance);
+ if(!items.length)throw new Error('Google Maps heeft geen laadstations binnen 10 km gevonden.');
+ const mapBox=$('energyMap');mapBox.style.display='block';
+ const map=new Map(mapBox,{center,zoom:13,mapTypeControl:false,streetViewControl:false,fullscreenControl:true});
+ const info=new google.maps.InfoWindow();
+ items.forEach(item=>{const marker=new google.maps.Marker({map,position:{lat:item.lat,lng:item.lon},title:item.name});marker.addListener('click',()=>{info.setContent('<strong>'+esc(item.name)+'</strong><br>'+esc(item.address));info.open({map,anchor:marker});});});
+ return items;
+}
+function useMyLocation(automatic=false){
+ clearEnergyResults('Actuele locatie wordt opgehaald…');
+ const st=$('energyStatus');
+ if(!navigator.geolocation){st.textContent='GPS wordt niet ondersteund. Vul hieronder een plaats of postcode in.';return}
+ st.textContent=automatic?'VVA vraagt toestemming voor je locatie. Sta locatiegebruik toe om automatisch te zoeken…':'Toestemming voor locatie wordt gevraagd…';
+ navigator.geolocation.getCurrentPosition(pos=>{
+  energyPoint={lat:pos.coords.latitude,lon:pos.coords.longitude};
+  st.textContent='Locatie gevonden. Tankstations en laadpunten worden automatisch gezocht…';
+  addGoogleMapsLocationButton();
+  searchEnergyNearby();
+ },err=>{
+  st.textContent=(err.code===1?'Geen toestemming voor GPS.':'GPS kon de locatie niet bepalen.')+' Je kunt ook handmatig een plaats of postcode invoeren.';
+ },{enableHighAccuracy:true,timeout:15000,maximumAge:300000});
+}
+async function searchEnergyByText(){clearEnergyResults('Nieuwe locatie wordt opgezocht…');const q=v('energyLocation').trim();try{localStorage.setItem('vva_energy_location',q)}catch(e){console.debug('[VVA]',e)}if(!q){$('energyStatus').textContent='Vul een plaats of postcode in.';return}const pc=q.replace(/\\s/g,'').toUpperCase();if(/^\\d/.test(pc)&&!/^\\d{4}[A-Z]{2}$/.test(pc)){$('energyStatus').textContent='Vul een Nederlandse postcode van 6 tekens in, bijvoorbeeld 4701AB (4 cijfers en 2 letters), of een plaatsnaam.';return}$('energyStatus').textContent='Locatie wordt opgezocht…';try{const url='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=nl&q='+encodeURIComponent(q);const r=await fetch(url,{headers:{'Accept':'application/json'}});if(!r.ok)throw Error('Locatiezoekdienst niet bereikbaar');const a=await r.json();if(!a.length)throw Error('Geen locatie gevonden');energyPoint={lat:Number(a[0].lat),lon:Number(a[0].lon)};$('energyStatus').textContent='Locatie gevonden: '+a[0].display_name;addGoogleMapsLocationButton();await searchEnergyNearby()}catch(e){$('energyStatus').textContent='Locatie zoeken mislukt: '+e.message;}}
+
+async function getChargingPriceSummary(){
+ const box=$('chargingPriceSummary');box.style.display='none';box.innerHTML='';
+ try{
+  const rev=await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat='+energyPoint.lat+'&lon='+energyPoint.lon+'&zoom=10');
+  if(!rev.ok)throw Error('Plaatsnaam niet beschikbaar');
+  const geo=await rev.json(),addr=geo.address||{};
+  const city=addr.city||addr.town||addr.municipality||addr.village||addr.city_district;
+  if(!city)throw Error('Geen plaatsnaam herkend');
+  const slug=city.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+  const resp=await fetch('https://www.paalprijs.nl/api/v1/stad/'+slug+'.json');
+  if(!resp.ok)throw Error('Geen tariefgegevens voor '+city);
+  const data=await resp.json();
+  const providers=(data.per_beheerder||[]).filter(p=>Number.isFinite(Number(p.mediaan_per_kwh))&&p.mediaan_per_kwh>0);
+  providers.sort((a,b)=>a.mediaan_per_kwh-b.mediaan_per_kwh);
+  if(!providers.length)throw Error('Geen tarieven per aanbieder gepubliceerd');
+  const best=providers[0];
+  const priceText='Indicatie '+esc(best.beheerder)+': € '+Number(best.mediaan_per_kwh).toFixed(2).replace('.',',')+' / kWh (laagste aanbieder-mediaan in '+esc(city)+')';
+  document.querySelectorAll('.energy-card.charging-card').forEach(card=>{
+    let price=card.querySelector('.charging-card-price');
+    if(!price){price=document.createElement('div');price.className='charging-card-price';const links=card.querySelector('.energy-links');if(links)card.insertBefore(price,links);else card.appendChild(price);}
+    price.style.cssText='margin:8px 0;font-weight:700;color:#14532d';
+    price.textContent=priceText;
+  });
+  box.style.display='block';
+  box.innerHTML='<b>Laagste aanbieder in '+esc(city)+' (plaatsmediaan)</b><div style="font-size:22px;font-weight:800;margin:5px 0">€ '+Number(best.mediaan_per_kwh).toFixed(2).replace('.',',')+' / kWh</div><div>'+esc(best.beheerder)+' · '+Number(best.laadpunten||0).toLocaleString('nl-NL')+' laadpunten met tarief</div><small>Gepeild: '+esc(data.gepeild||'onbekend')+'. Dit is de laagste mediaan van aanbieders in deze plaats, niet noodzakelijk de goedkoopste individuele laadpaal naast je.</small><div><a href="https://www.paalprijs.nl/" target="_blank" rel="noopener">Bron en lokale laadpaalzoeker: Paalprijs</a></div>';
+ }catch(e){
+  box.style.display='block';
+  box.innerHTML='<b>Laadpaalprijzen niet beschikbaar</b><div class="hint">'+esc(e.message)+'. Bekijk de tarieven van aanbieders in de Paalprijs-zoeker.</div><a href="https://www.paalprijs.nl/" target="_blank" rel="noopener">Open Paalprijs</a>';
+ }
+}
+
+async function getLatestCbsFuelPrices(){
+ const url='https://opendata.cbs.nl/ODataApi/OData/80416ned/TypedDataSet?$select=Perioden,A047219,A047220,A047221&$orderby=Perioden%20desc&$top=1&$format=json';
+ const response=await fetch(url);if(!response.ok)throw Error('CBS-prijsgegevens niet bereikbaar');
+ const payload=await response.json(),row=(payload.value||[])[0];if(!row)throw Error('Geen actuele CBS-prijs gevonden');
+ const format=value=>value!==null&&value!==undefined&&Number.isFinite(Number(value))?'€ '+Number(value).toFixed(3).replace('.',',')+' / liter':'';
+ return {date:String(row.Perioden||''),diesel:format(row.A047219),euro95:format(row.A047220),lpg:format(row.A047221)};
+}
+
+async function getFuelPriceSummary(){
+ const box=$('fuelPriceSummary');box.style.display='block';box.innerHTML='CBS-brandstofprijzen worden opgehaald…';
+ const fuel=(v('fuel')||'').toLowerCase();
+ const type=fuel.includes('diesel')?'diesel':(fuel.includes('lpg')?'lpg':'euro95');
+ const label=type==='diesel'?'Diesel':(type==='lpg'?'LPG':'Benzine Euro95');
+ try{
+  const prices=await getLatestCbsFuelPrices(),value=prices[type];
+  if(!value)throw Error('Prijs voor '+label+' ontbreekt in de CBS-tabel');
+  document.querySelectorAll('.energy-card.fuel-card').forEach(card=>{
+   let price=card.querySelector('.fuel-card-price');
+   if(!price){price=document.createElement('div');price.className='fuel-card-price';const links=card.querySelector('.energy-links');if(links)card.insertBefore(price,links);else card.appendChild(price);}
+   price.style.cssText='margin:8px 0;font-weight:700;color:#14532d';
+   price.textContent='CBS-landelijk gemiddelde '+label+': '+value+' · landelijke indicatie, niet de prijs van dit station';
+  });
+  box.innerHTML='<b>Landelijk gemiddelde '+label+': '+value+'</b><div class="hint">CBS/Travelcard · meest recente publicatie: '+esc(prices.date||'datum niet beschikbaar')+'. Dit is een landelijk gewogen gemiddelde, geen actuele prijs bij dit afzonderlijke tankstation.</div><a href="https://www.cbs.nl/nl-nl/cijfers/detail/80416ned" target="_blank" rel="noopener">Bron: CBS pompprijzen</a>';
+ }catch(e){
+  box.innerHTML='<b>Brandstofprijs niet beschikbaar</b><div class="hint">De gratis CBS-prijsfeed kon niet worden opgehaald. De stations blijven zichtbaar, maar er wordt geen prijs geschat.</div><a href="https://www.cbs.nl/nl-nl/cijfers/detail/80416ned" target="_blank" rel="noopener">Bekijk CBS-pompprijzen</a>';
+ }
+}
+
+function ndwValue(props,patterns){
+ const entries=Object.entries(props||{});
+ for(const pattern of patterns){
+  const hit=entries.find(([key,val])=>pattern.test(key)&&val!==null&&val!==undefined&&val!=='');
+  if(hit)return hit[1];
+ }
+ return '';
+}
+function ndwPrice(props){
+ let found=[];
+ const walk=(value,parentKey='')=>{
+  if(!value)return;
+  if(Array.isArray(value)){value.forEach(v=>walk(v,parentKey));return;}
+  if(typeof value==='object'){
+   const type=String(value.type||value.dimension||value.tariff_dimension_type||'').toUpperCase();
+   if(type.includes('ENERGY')||type.includes('KWH')){
+    const price=value.price||value;
+    if(typeof price==='object'){
+     const amount=price.incl_vat??price.inclVat??price.excl_vat??price.exclVat??price.amount;
+     if(Number.isFinite(Number(amount))&&Number(amount)>0)found.push({amount:Number(amount),vat:price.incl_vat!=null||price.inclVat!=null,currency:price.currency||value.currency||'EUR'});
+    }else if(Number.isFinite(Number(price))&&Number(price)>0)found.push({amount:Number(price),vat:false,currency:value.currency||'EUR'});
+   }
+   Object.entries(value).forEach(([k,v])=>walk(v,k));
+  }
+ };
+ walk(props);
+ if(!found.length){
+  const key=Object.keys(props||{}).find(k=>/price.*kwh|kwh.*price|price_per_kwh|tariff_kwh/i.test(k));
+  if(key&&Number.isFinite(Number(props[key]))&&Number(props[key])>0)found.push({amount:Number(props[key]),vat:false,currency:'EUR'});
+ }
+ if(!found.length)return null;
+ found.sort((a,b)=>a.amount-b.amount);
+ return found[0];
+}
+function formatEnergyPrice(p){
+ if(!p)return 'Prijs niet door exploitant aangeleverd';
+ return '€ '+p.amount.toFixed(3).replace('.',',')+' / kWh'+(p.vat?' (incl. btw)':' (excl./btw-status onbekend)');
+}
+async function pdokAddress(lat,lon){
+ try{
+  const url='https://api.pdok.nl/bzk/locatieserver/search/v3_1/reverse?lat='+lat+'&lon='+lon+'&type=adres&rows=1';
+  const r=await fetch(url);if(!r.ok)return '';
+  const d=await r.json(),doc=d.response?.docs?.[0];
+  return doc?.weergavenaam||doc?.straatnaam&&[doc.straatnaam,doc.huisnummer,doc.postcode,doc.woonplaatsnaam].filter(Boolean).join(', ')||'';
+ }catch(e){return ''}
+}
+async function getNdwChargingStations(limit=12){
+ const lat=energyPoint.lat,lon=energyPoint.lon;
+ const bbox=[lon-0.14,lat-0.09,lon+0.14,lat+0.09].join(',');
+ const url='https://dotnl.ndw.nu/api/rest/geojson/dynamic-road-status/charge-point-data/v1/features?bbox='+encodeURIComponent(bbox);
+ const r=await fetch(url);if(!r.ok)throw Error('NDW DOT-NL antwoordde met HTTP '+r.status);
+ const data=await r.json();
+ const features=(data.features||[]);
+ const items=features.map(feature=>{
+  const props=feature.properties||{},coords=feature.geometry?.coordinates||[];
+  const x=Number(ndwValue(props,[/^longitude$/i,/^lon$/i,/longitude/i])||coords[0]);
+  const y=Number(ndwValue(props,[/^latitude$/i,/^lat$/i,/latitude/i])||coords[1]);
+  if(!Number.isFinite(x)||!Number.isFinite(y))return null;
+  const name=ndwValue(props,[/^name$/i,/evse.*name/i,/location.*name/i,/operator.*name/i])||'Openbaar laadpunt';
+  const operator=ndwValue(props,[/^operator$/i,/^provider$/i,/^cpo$/i,/party.*name/i]);
+  const address=ndwValue(props,[/^address$/i,/formatted.*address/i,/^street_address$/i,/^weergavenaam$/i])||
+    [ndwValue(props,[/^street$/i,/street_name/i]),ndwValue(props,[/^house_number$/i,/housenumber/i]),ndwValue(props,[/^postal_code$/i,/postcode/i]),ndwValue(props,[/^city$/i,/^town$/i,/municipality/i])].filter(Boolean).join(', ');
+  const power=ndwValue(props,[/max.*electric.*power/i,/max.*power/i,/power.*kw/i,/^power$/i]);
+  const price=ndwPrice(props);
+  const connectors=ndwValue(props,[/connector.*type/i,/plug.*type/i,/standard/i]);
+  return {name:String(name),operator:String(operator||''),address:String(address||''),lat:y,lon:x,type:'charging_station',tags:props,power,price,connectors,distance:haversineKm(energyPoint,{lat:y,lon:x})};
+ }).filter(x=>x&&x.distance<=10);
+ // Adressen ontbreken soms in de NDW-bron; vul ze gratis aan via PDOK.
+ await Promise.all(items.slice(0,12).map(async item=>{if(!item.address)item.address=await pdokAddress(item.lat,item.lon)}));
+ return items.sort((a,b)=>a.distance-b.distance).slice(0,limit);
+}
+async function enrichGoogleChargingPrices(googleItems){
+ // Google levert de locaties; NDW kan voor hetzelfde laadpunt een door de exploitant gepubliceerd tarief bevatten.
+ try{
+  const ndwItems=await getNdwChargingStations(1000);
+  return googleItems.map(item=>{
+   let nearest=null,nearestDistance=Infinity;
+   for(const candidate of ndwItems){
+    const d=haversineKm({lat:item.lat,lon:item.lon},{lat:candidate.lat,lon:candidate.lon});
+    if(d<nearestDistance){nearest=candidate;nearestDistance=d;}
+   }
+   if(!nearest||nearestDistance>0.15)return item;
+   return {...item,price:nearest.price||null,operator:nearest.operator||item.operator||'',power:nearest.power||item.power||'',connectors:nearest.connectors||item.connectors||'',ndwDistance:nearestDistance,tariffSource:'NDW DOT-NL'};
+  });
+ }catch(e){return googleItems;}
+}
+async function getOsmFuelStations(){
+ const around='(around:10000,'+energyPoint.lat+','+energyPoint.lon+')';
+ const query='[out:json][timeout:25];(node'+around+'[amenity=fuel];way'+around+'[amenity=fuel];);out center tags;';
+ const d=await fetchOverpass(query);
+ return (d.elements||[]).map(x=>{
+  const lat=x.lat??x.center?.lat,lon=x.lon??x.center?.lon;if(lat==null||lon==null)return null;
+  return {name:x.tags?.name||x.tags?.brand||'Tankstation',type:'fuel',lat,lon,tags:x.tags||{},distance:haversineKm(energyPoint,{lat,lon})};
+ }).filter(Boolean).sort((a,b)=>a.distance-b.distance).slice(0,12);
+}
+async function getOsmChargingStations(){
+ const around='(around:10000,'+energyPoint.lat+','+energyPoint.lon+')';
+ const query='[out:json][timeout:25];(node'+around+'[amenity=charging_station];way'+around+'[amenity=charging_station];relation'+around+'[amenity=charging_station];);out center tags;';
+ const data=await fetchOverpass(query);
+ return (data.elements||[]).map(x=>{
+  const lat=x.lat??x.center?.lat,lon=x.lon??x.center?.lon;
+  if(lat==null||lon==null)return null;
+  const tags=x.tags||{};
+  return {name:tags.name||tags.operator||'Openbaar laadpunt',operator:tags.operator||'',address:[tags['addr:street'],tags['addr:housenumber'],tags['addr:postcode'],tags['addr:city']].filter(Boolean).join(', '),lat:Number(lat),lon:Number(lon),type:'charging_station',tags,power:tags.capacity||tags['socket:type2']||'',connectors:Object.keys(tags).filter(k=>k.startsWith('socket:')).join(', '),price:null,distance:haversineKm(energyPoint,{lat:Number(lat),lon:Number(lon)}),source:'OpenStreetMap'};
+ }).filter(x=>x&&x.distance<=10).sort((a,b)=>a.distance-b.distance);
+}
+async function searchEnergyNearby(){
+ clearEnergyResults('Nieuwe locaties worden opgehaald…');
+ if(!energyPoint){$('energyStatus').textContent='Geef toestemming voor GPS of zoek handmatig op plaats of postcode.';return}
+ updateEnergyVehicleHint();
+ const fuel=(v('fuel')||'').toLowerCase(),isElectric=fuel.includes('elektr')||fuel.includes('electric');
+ $('energyStatus').textContent=(isElectric?'Laadpunten':'Tankstations')+' binnen 10 km worden gezocht…';
+ try{
+  let items=isElectric?await getOsmChargingStations():await getOsmFuelStations();
+  if(!items.length)throw new Error('Geen '+(isElectric?'laadpunten':'tankstations')+' gevonden binnen 10 km in OpenStreetMap.');
+  $('energyStatus').textContent=items.length+' '+(isElectric?'laadpunten':'tankstations')+' gevonden binnen 10 km via OpenStreetMap. Dichtstbijzijnde staan bovenaan.';
+  const mapSearchUrl='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent((isElectric?'laadstations':'tankstations')+' near '+energyPoint.lat+','+energyPoint.lon);
+  $('energyResults').innerHTML='<div style="margin-bottom:6px"><a class="button secondary" href="'+mapSearchUrl+'" target="_blank" rel="noopener">Bekijk alle '+(isElectric?'laadstations':'tankstations')+' in Google Maps</a></div>'+items.map(x=>{
+   const tags=x.tags||{};
+   const address=x.address||[tags['addr:street'],tags['addr:housenumber'],tags['addr:postcode'],tags['addr:city']].filter(Boolean).join(', ')||'Adres niet beschikbaar';
+   const detail=isElectric?['vermogen '+(x.power||'niet vermeld'),x.operator].filter(Boolean).join(' · '):[tags.brand||tags.operator,tags.opening_hours].filter(Boolean).join(' · ');
+   const distance=Number(x.distance).toFixed(2).replace('.',',')+' km';
+   const maps='https://www.google.com/maps/dir/?api=1&destination='+x.lat+','+x.lon+'&travelmode=driving';
+   return '<div class="energy-card charging-card"><b>'+esc(x.name|| (isElectric?'Openbaar laadpunt':'Tankstation'))+'</b><div>'+esc(address)+'</div><div>'+esc(detail)+'</div><div><b>'+distance+'</b> · OpenStreetMap</div><div class="energy-links"><a href="'+maps+'" target="_blank" rel="noopener">Route / kaart</a></div></div>';
+  }).join('');
+  if(isElectric&&typeof getChargingPriceSummary==='function')getChargingPriceSummary();
+ }catch(e){
+  const searchUrl='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent((isElectric?'laadstations':'tankstations')+' near '+energyPoint.lat+','+energyPoint.lon);
+  $('energyStatus').innerHTML=esc('OpenStreetMap kon de lijst niet laden: '+e.message+' Je kunt de locaties wel rechtstreeks in Google Maps bekijken.');
+  $('energyResults').innerHTML='<a class="button secondary" href="'+searchUrl+'" target="_blank" rel="noopener">Open '+(isElectric?'laadstations':'tankstations')+' in Google Maps</a>';
+ }
+}
+function calcBpm(){return calcBpmFromImport()}
+function calcBpmFromImport(){
+ const dep=n('depreciation');
+ if(v('depreciation')===''||dep<0||dep>100){alert('Vul een afschrijvingspercentage tussen 0 en 100 in.');return}
+ let gross=n('grossBpm'),calculationNote='';
+ const co2=n('co2'),fuel=(v('fuel')||'').toLowerCase(),firstDate=v('first');
+ if(!(gross>0)){
+  if(!(co2>=0)){alert('Vul bruto BPM in of haal RDW-gegevens met CO₂-uitstoot op.');return}
+  const year=firstDate?Number(firstDate.slice(0,4)):0;
+  if(year&&year<2026){alert('Voor voertuigen met een eerste toelating vóór 2026 moet het toepasselijke historische BPM-tarief worden vastgesteld. Vul de gecontroleerde bruto BPM handmatig in.');return}
+  if(v('co2Weighted')&&Number(v('co2Weighted'))>0){alert('Er is ook een gewogen CO₂-waarde aanwezig. Controleer welke CO₂-meetwaarde voor deze auto en aangifte wettelijk geldt.');return}
+  const bands=[{from:0,base:687,rate:2},{from:77,base:841,rate:82},{from:100,base:2727,rate:181},{from:139,base:9786,rate:297},{from:155,base:14538,rate:594}];
+  let band=bands[0];for(const b of bands){if(co2>=b.from)band=b;}
+  gross=band.base+(co2-band.from)*band.rate;
+  let diesel=0;
+  if(fuel.includes('diesel')&&co2>69)diesel=(co2-69)*114.83;
+  gross+=diesel;
+  $('grossBpm').value=gross.toFixed(2);
+  calculationNote='Bruto BPM berekend met Belastingdienst-tarieven 2026 op basis van ingevoerde RDW-CO₂-waarde'+(diesel?' inclusief dieseltoeslag '+money(diesel):'')+'.';
+ }else calculationNote='Bruto BPM gebruikt uit handmatige invoer.';
+ const net=gross*(1-dep/100);$('netBpm').value=money(net);
+ $('bpmDetail').innerHTML='<b>Indicatieve resterende BPM: '+money(net)+'</b><br>Bruto BPM: '+money(gross)+'<br>Afschrijving ('+dep+'%): '+money(gross-net)+'<br>Methode: '+esc(v('bpmMethod'))+'<br><small>'+calculationNote+' Afschrijvingspercentage moet afzonderlijk zijn onderbouwd met de toegestane methode. Voor oudere voertuigen, afwijkende CO₂-meetmethoden en bijzondere voertuigcategorieën is een historische tariefcontrole nodig. Geen BPM-aangifte.</small><br><a href="https://www.belastingdienst.nl/wps/wcm/connect/nl/bpm/content/personenauto-bpm-tarief-berekenen" target="_blank" rel="noopener">Controleer officiële BPM-regels ↗</a>';
+}
+function calcImport(){const price=n('importPrice'),freight=n('freight'),rate=n('importDuty'),vatRate=n('vatRate')/100,origin=v('importOrigin');if(!price){alert('Vul aankoopprijs in.');return}const base=price+freight,duty=origin==='non-eu'?base*rate/100:0,vat=origin==='non-eu'?(base+duty+n('otherCosts'))*vatRate:0,total=price+freight+duty+vat+n('otherCosts')+n('inland')+n('rdwCosts');$('importResult').innerHTML='Aankoopprijs: '+money(price)+'<br>Transport tot EU-grens: '+money(freight)+'<br>Indicatief invoerrecht: '+money(duty)+'<br>Indicatieve btw: '+money(vat)+'<br>Overige kosten: '+money(n('otherCosts')+n('inland')+n('rdwCosts'))+'<hr><span class="total">Totaal vóór BPM: '+money(total)+'</span><small>Vereenvoudigde indicatie; controleer de wettelijke douane- en btw-grondslag.</small>'}
+
+// Foto-naar-marktvergelijking: foto blijft lokaal op het apparaat; advertenties worden bewust handmatig gecontroleerd.
+let marketAds=[];
+function marketYearFromRDW(value){
+ const raw=String(value||'').trim();
+ if(!raw)return '';
+ const iso=raw.match(/(?:^|\D)(19\d{2}|20\d{2})(?=\D|$)/);
+ if(iso)return iso[1];
+ const digits=raw.match(/(19\d{2}|20\d{2})/);
+ return digits?digits[1]:'';
+}
+function syncMarketProfile(){
+ const make=v('make'),model=v('model'),first=v('first');
+ const year=marketYearFromRDW(first);
+ const el=$('photoMarketProfile');
+ if(!el)return;
+ if(!make&&!model){el.textContent='Voer eerst een kenteken in en haal de RDW-gegevens op. Het voertuigprofiel verschijnt hier automatisch.';return}
+ const parts=[make,model,year].filter(Boolean);
+ el.innerHTML='<b>Voertuig uit RDW</b><br>'+parts.map(x=>esc(String(x))).join(' · ')+'<br><small>Deze gegevens worden gebruikt voor de zoekopdracht naar vergelijkbare auto’s.</small>';
+}
+function preparePhotoMarketSearch(){
+ syncMarketProfile();
+ const make=v('make'),model=v('model');
+ if(!make||!model){alert('Haal eerst de voertuiggegevens op via RDW.');return}
+ const year=marketYearFromRDW(v('first'));
+ const terms=[make,model,year].filter(Boolean).join(' ');
+ const mpTerms=encodeURIComponent(terms).replace(/%20/g,'+');
+ const mpUrl='https://www.marktplaats.nl/q/'+mpTerms+'/';
+ const slug=x=>String(x||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+ const asUrl='https://www.autoscout24.nl/lst/'+slug(make)+'/'+slug(model)+(year?'?fregfrom='+year+'&fregto='+year:'');
+ const mobileUrl='https://www.mobile.de/nl/auto/search.html?vc=Car&isSearchRequest=true&ms='+encodeURIComponent(make)+'&ref=quickSearch';
+ const urls=[['Marktplaats',mpUrl],['AutoScout24',asUrl],['mobile.de',mobileUrl]];
+ const radius=v('marketRadius');
+ if(radius==='de'||radius==='eu')urls.push(['Duitsland – mobile.de','https://www.mobile.de/nl/auto/search.html?vc=Car&isSearchRequest=true&ms='+encodeURIComponent(make)]);
+ if(radius==='eu')urls.push(['België – 2dehands','https://www.2dehands.be/l/auto/?query='+mpTerms]);
+ $('photoMarketSearchLinks').innerHTML=urls.map(([name,url])=>'<a class="btn secondary" href="'+url+'" target="_blank" rel="noopener">'+esc(name)+' ↗</a>').join(' ');
+ $('photoMarketProfile').innerHTML='<b>Zoekopdracht gebaseerd op RDW</b><br>'+[make,model,year].filter(Boolean).map(x=>esc(String(x))).join(' · ')+'<br><small>Dezelfde combinatie van merk, type en bouwjaar wordt op de occasionwebsites gezocht.</small>';
+}
+function addMarketAd(){
+ const price=Number(v('marketAdPrice')),year=Number(v('marketAdYear')),km=Number(v('marketAdKm')),url=v('marketAdUrl').trim();
+ if(!(price>0)){alert('Vul een geldige vraagprijs in.');return}
+ if(year&& (year<1950||year>new Date().getFullYear()+1)){alert('Controleer het bouwjaar.');return}
+ if(km<0){alert('De kilometerstand kan niet negatief zijn.');return}
+ if(url&&!/^https?:\/\//i.test(url)){alert('Gebruik een volledige advertentielink die begint met https:// of http://.');return}
+ marketAds.push({platform:v('marketAdPlatform'),price,year:year||null,km:km||null,url,notes:v('marketAdNotes').trim()});
+ ['marketAdPrice','marketAdYear','marketAdKm','marketAdUrl','marketAdNotes'].forEach(id=>$(id).value='');renderMarketAds();
+}
+function clearMarketAds(){if(!confirm('Alle vastgelegde vergelijkingsadvertenties wissen?'))return;marketAds=[];renderMarketAds();}
+function renderMarketAds(){
+ const el=$('marketComparisonResults');if(!el)return;
+ if(!marketAds.length){el.innerHTML='<p class="hint">Nog geen advertenties vastgelegd.</p>';return}
+ const prices=marketAds.map(a=>a.price).filter(n=>Number.isFinite(n)&&n>0).sort((a,b)=>a-b);
+ if(!prices.length){el.innerHTML='<p class="hint">Er zijn nog geen geldige vraagprijzen.</p>';return}
+ const avg=prices.reduce((a,b)=>a+b,0)/prices.length;
+ const median=prices.length%2?prices[(prices.length-1)/2]:(prices[prices.length/2-1]+prices[prices.length/2])/2;
+ const money=n=>n.toLocaleString('nl-NL',{style:'currency',currency:'EUR',maximumFractionDigits:0});
+ const escText=x=>escapeMarketHtml(String(x??''));
+ el.innerHTML='<div class="result"><b>'+prices.length+' vergelijkingsadvertenties</b><br>Laagste vraagprijs: '+money(prices[0])+'<br>Gemiddelde vraagprijs: '+money(avg)+'<br><b>Mediaan (minder gevoelig voor uitschieters): '+money(median)+'</b><br>Hoogste vraagprijs: '+money(prices[prices.length-1])+'</div>'+
+ '<div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><table style="width:100%;border-collapse:collapse;margin-top:8px;min-width:510px"><thead><tr><th>Platform</th><th>Prijs</th><th>Bouwjaar</th><th>Km</th><th>Advertentie</th><th></th></tr></thead><tbody>'+marketAds.map((a,i)=>'<tr><td>'+escapeMarketHtml(a.platform)+'</td><td>'+money(a.price)+'</td><td>'+(a.year||'–')+'</td><td>'+(a.km?a.km.toLocaleString('nl-NL'):'–')+'</td><td>'+(a.url?'<a target="_blank" rel="noopener" href="'+escapeMarketHtml(a.url)+'">Open ↗</a>':'–')+'</td><td><button class="secondary" type="button" onclick="removeMarketAd('+i+')">×</button></td></tr>').join('')+'</tbody></table></div>'+
+ '<p class="hint">Gebruik de mediaan als robuuste indicatie bij uiteenlopende vraagprijzen. Dit blijft een vergelijking van vraagprijzen, geen gerealiseerde verkoopwaarde.</p>';
+}
+function removeMarketAd(i){marketAds.splice(i,1);renderMarketAds();}
+function escapeMarketHtml(x){return String(x||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+function market(site){const q=[v('make'),v('model'),(v('first')||'').slice(0,4),'occasion'].filter(Boolean).join(' ');if(!q){alert('Vul eerst merk en model in of haal RDW-gegevens op.');return}window.open('https://www.google.com/search?q='+encodeURIComponent(q+' site:'+site),'_blank','noopener')}
+// EV-specificaties: ingebouwde OpenEV Data record + optionele lokale dataset.
+// Geen browser-call naar een externe API (voorkomt CORS-problemen op iPhone/Safari).
+const OPEN_EV_BUILTIN = [
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EC40"
+    },
+    "aliases": [
+      "C40 Recharge"
+    ],
+    "year": 2023,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "single-motor",
+      "name": "Single Motor"
+    },
+    "powertrain": {
+      "drivetrain": "fwd",
+      "system_power_kw": 175
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 78,
+      "pack_capacity_kwh_net": 69
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 150
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 420
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EC40"
+    },
+    "aliases": [
+      "C40 Recharge"
+    ],
+    "year": 2023,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "twin-motor",
+      "name": "Twin Motor"
+    },
+    "powertrain": {
+      "drivetrain": "awd",
+      "system_power_kw": 300
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 78,
+      "pack_capacity_kwh_net": 69
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 150
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 413
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EC40"
+    },
+    "aliases": [
+      "C40 Recharge"
+    ],
+    "year": 2024,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "single-motor",
+      "name": "Single Motor"
+    },
+    "powertrain": {
+      "drivetrain": "fwd",
+      "system_power_kw": 175
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 78,
+      "pack_capacity_kwh_net": 69
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 150
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 420
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EC40"
+    },
+    "aliases": [
+      "C40 Recharge"
+    ],
+    "year": 2025,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "single-motor",
+      "name": "Single Motor"
+    },
+    "powertrain": {
+      "drivetrain": "fwd",
+      "system_power_kw": 175
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 78,
+      "pack_capacity_kwh_net": 69
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 150
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 420
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EC40"
+    },
+    "aliases": [
+      "C40 Recharge"
+    ],
+    "year": 2025,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "twin-motor",
+      "name": "Twin Motor"
+    },
+    "powertrain": {
+      "drivetrain": "awd",
+      "system_power_kw": 300
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 78,
+      "pack_capacity_kwh_net": 69
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 150
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 413
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EX30"
+    },
+    "aliases": [],
+    "year": 2023,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "single-motor",
+      "name": "Single Motor"
+    },
+    "powertrain": {
+      "drivetrain": "rwd",
+      "system_power_kw": 200
+    },
+    "battery": {
+      "chemistry": "lfp",
+      "pack_capacity_kwh_gross": 51,
+      "pack_capacity_kwh_net": 49
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 153
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 344
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EX30"
+    },
+    "aliases": [],
+    "year": 2023,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "single-motor-extended-range",
+      "name": "Single Motor Extended Range"
+    },
+    "powertrain": {
+      "drivetrain": "rwd",
+      "system_power_kw": 200
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 69,
+      "pack_capacity_kwh_net": 66
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 153
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 480
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EX30"
+    },
+    "aliases": [],
+    "year": 2024,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "single-motor",
+      "name": "Single Motor"
+    },
+    "powertrain": {
+      "drivetrain": "rwd",
+      "system_power_kw": 200
+    },
+    "battery": {
+      "chemistry": "lfp",
+      "pack_capacity_kwh_gross": 51,
+      "pack_capacity_kwh_net": 49
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 153
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 344
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EX30"
+    },
+    "aliases": [],
+    "year": 2024,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "single-motor-extended-range",
+      "name": "Single Motor Extended Range"
+    },
+    "powertrain": {
+      "drivetrain": "rwd",
+      "system_power_kw": 200
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 69,
+      "pack_capacity_kwh_net": 66
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 153
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 480
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EX30"
+    },
+    "aliases": [],
+    "year": 2024,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "twin-motor",
+      "name": "Twin Motor"
+    },
+    "powertrain": {
+      "drivetrain": "awd",
+      "system_power_kw": 315
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 69,
+      "pack_capacity_kwh_net": 66
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 153
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 460
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EX30"
+    },
+    "aliases": [],
+    "year": 2024,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "twin-motor-performance",
+      "name": "Twin Motor Performance"
+    },
+    "powertrain": {
+      "drivetrain": "awd",
+      "system_power_kw": 315
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 69,
+      "pack_capacity_kwh_net": 66
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 153
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 460
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EX30"
+    },
+    "aliases": [],
+    "year": 2025,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "single-motor",
+      "name": "Single Motor"
+    },
+    "powertrain": {
+      "drivetrain": "rwd",
+      "system_power_kw": 200
+    },
+    "battery": {
+      "chemistry": "lfp",
+      "pack_capacity_kwh_gross": 51,
+      "pack_capacity_kwh_net": 49
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 153
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 344
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EX30"
+    },
+    "aliases": [],
+    "year": 2025,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "single-motor-extended-range",
+      "name": "Single Motor Extended Range"
+    },
+    "powertrain": {
+      "drivetrain": "rwd",
+      "system_power_kw": 200
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 69,
+      "pack_capacity_kwh_net": 66
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 153
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 480
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EX30"
+    },
+    "aliases": [],
+    "year": 2025,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "twin-motor",
+      "name": "Twin Motor"
+    },
+    "powertrain": {
+      "drivetrain": "awd",
+      "system_power_kw": 315
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 69,
+      "pack_capacity_kwh_net": 66
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 153
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 460
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EX30"
+    },
+    "aliases": [],
+    "year": 2025,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "twin-motor-performance",
+      "name": "Twin Motor Performance"
+    },
+    "powertrain": {
+      "drivetrain": "awd",
+      "system_power_kw": 315
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 69,
+      "pack_capacity_kwh_net": 66
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 153
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 460
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EX40"
+    },
+    "aliases": [
+      "XC40 Recharge"
+    ],
+    "year": 2023,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "single-motor",
+      "name": "Single Motor"
+    },
+    "powertrain": {
+      "drivetrain": "fwd",
+      "system_power_kw": 175
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 78,
+      "pack_capacity_kwh_net": 69
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 150
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 425
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EX40"
+    },
+    "aliases": [
+      "XC40 Recharge"
+    ],
+    "year": 2023,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "twin-motor",
+      "name": "Twin Motor"
+    },
+    "powertrain": {
+      "drivetrain": "awd",
+      "system_power_kw": 300
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 78,
+      "pack_capacity_kwh_net": 69
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 150
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 418
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EX40"
+    },
+    "aliases": [
+      "XC40 Recharge"
+    ],
+    "year": 2024,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "single-motor",
+      "name": "Single Motor"
+    },
+    "powertrain": {
+      "drivetrain": "fwd",
+      "system_power_kw": 175
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 78,
+      "pack_capacity_kwh_net": 69
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 150
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 425
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EX40"
+    },
+    "aliases": [
+      "XC40 Recharge"
+    ],
+    "year": 2025,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "single-motor",
+      "name": "Single Motor"
+    },
+    "powertrain": {
+      "drivetrain": "fwd",
+      "system_power_kw": 175
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 78,
+      "pack_capacity_kwh_net": 69
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 150
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 425
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EX40"
+    },
+    "aliases": [
+      "XC40 Recharge"
+    ],
+    "year": 2025,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "twin-motor",
+      "name": "Twin Motor"
+    },
+    "powertrain": {
+      "drivetrain": "awd",
+      "system_power_kw": 300
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 78,
+      "pack_capacity_kwh_net": 69
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 150
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 418
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EX90"
+    },
+    "aliases": [],
+    "year": 2024,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "base-awd",
+      "name": "Base AWD"
+    },
+    "powertrain": {
+      "drivetrain": "awd",
+      "system_power_kw": 380
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 111,
+      "pack_capacity_kwh_net": 107
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 250
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 600
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Volvo"
+    },
+    "model": {
+      "name": "EX90"
+    },
+    "aliases": [],
+    "year": 2025,
+    "trim": {
+      "slug": "base",
+      "name": "Base"
+    },
+    "variant": {
+      "slug": "base-awd",
+      "name": "Base AWD"
+    },
+    "powertrain": {
+      "drivetrain": "awd",
+      "system_power_kw": 380
+    },
+    "battery": {
+      "chemistry": "nmc",
+      "pack_capacity_kwh_gross": 111,
+      "pack_capacity_kwh_net": 107
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11
+      },
+      "dc": {
+        "max_power_kw": 250
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 600
+        }
+      ]
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "OpenEV Data Volvo dataset 2023–2025",
+        "url": "https://github.com/open-ev-data/open-ev-data-dataset"
+      }
+    ]
+  },
+  {
+    "make": {
+      "name": "Tesla"
+    },
+    "model": {
+      "name": "Model 3"
+    },
+    "year": 2025,
+    "trim": {
+      "slug": "rwd-highland",
+      "name": "RWD Highland"
+    },
+    "variant": {
+      "slug": "h6mr",
+      "name": "H6MR · CATL 6M"
+    },
+    "powertrain": {
+      "drivetrain": "rwd",
+      "system_power_kw": 208,
+      "system_torque_nm": 420
+    },
+    "battery": {
+      "chemistry": "LFP",
+      "pack_capacity_kwh_gross": 64.0,
+      "pack_capacity_kwh_net": 60.0,
+      "thermal_management": "liquid"
+    },
+    "charging": {
+      "ac": {
+        "max_power_kw": 11.0,
+        "phases": 3
+      },
+      "dc": {
+        "max_power_kw": 175,
+        "architecture_voltage_class": "400v"
+      }
+    },
+    "range": {
+      "rated": [
+        {
+          "cycle": "wltp",
+          "range_km": 520
+        }
+      ]
+    },
+    "efficiency": {
+      "wltp": {
+        "kwh_per_100km": 13.8
+      }
+    },
+    "performance": {
+      "acceleration_0_100_kmh_s": 6.1,
+      "top_speed_kmh": 201
+    },
+    "sources": [
+      {
+        "type": "database",
+        "title": "EV Database – Tesla Model 3 RWD Highland CATL 6M (May–December 2025)",
+        "url": "https://ev-database.org/nl/auto/3186/Tesla-Model-3-RWD"
+      }
+    ]
+  }
+];
+async function loadOpenEvDataset(){
+ const cacheKey='vva_open_ev_local_v2',ttl=7*24*60*60*1000;
+ try{
+  const cached=readStore(cacheKey,null);
+  if(cached&&cached.time&&Date.now()-cached.time<ttl&&Array.isArray(cached.records)&&cached.records.length)return [...OPEN_EV_BUILTIN,...cached.records];
+ }catch(e){console.debug('[VVA]',e)}
+ // Optional: plaats aanvullende OpenEV-records in ./ev-data/open-ev-data.json op GitHub Pages.
+ try{
+  const response=await fetch('./ev-data/open-ev-data.json',{cache:'no-cache'});
+  if(response.ok){
+   const data=await response.json();
+   const records=Array.isArray(data)?data:(Array.isArray(data.records)?data.records:(Array.isArray(data.vehicles)?data.vehicles:[]));
+   if(records.length){try{localStorage.setItem(cacheKey,JSON.stringify({time:Date.now(),records}));}catch(e){console.debug('[VVA]',e)}return [...OPEN_EV_BUILTIN,...records];}
+  }
+ }catch(e){console.debug('[VVA]',e)}
+ return OPEN_EV_BUILTIN.slice();
+}
+function evNorm(x){return String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();}
+function evFirstNumber(...values){for(const x of values){if(x===undefined||x===null||x==='')continue;const n=Number(String(x).replace(',','.'));if(Number.isFinite(n)&&n>0)return n;}return '';}
+function applyVvaEvVariant(){
+ const select=$('vvaEvVariantChoice'),records=window.vvaEvCandidateRecords||[],ctx=window.vvaEvCandidateContext;
+ if(!select||select.value===''){alert('Kies eerst de juiste voertuiguitvoering.');return;}
+ if(!ctx||ctx.plate!==cleanPlate(v('plate'))||ctx.key!==vvaEvVehicleKey){alert('De kentekenopvraag is inmiddels gewijzigd. Zoek het actuele kenteken opnieuw op.');return;}
+ const r=records[Number(select.value)];if(!r)return;
+ const w=Array.isArray(r.range?.rated)?r.range.rated.find(x=>String(x.cycle||'').toLowerCase()==='wltp'):null;
+ const gross=evFirstNumber(r.battery?.pack_capacity_kwh_gross,r.battery?.capacity_gross_kwh);
+ const net=evFirstNumber(r.battery?.pack_capacity_kwh_net,r.battery?.capacity_net_kwh,r.battery?.capacity_kwh);
+ const range=evFirstNumber(w?.range_km),ac=evFirstNumber(r.charging?.ac?.max_power_kw),dc=evFirstNumber(r.charging?.dc?.max_power_kw);
+ const power=evFirstNumber(r.powertrain?.system_power_kw),eff=evFirstNumber(r.efficiency?.wltp?.kwh_per_100km,r.consumption?.wltp_kwh_100km);
+ [['evGrossKwh',gross],['evReferenceKwh',net||gross],['evWltp',range],['evAcPower',ac],['evDcPower',dc],['evMotorPower',power],['evConsumption',eff]].forEach(([id,val])=>{if($(id))$(id).value=val||'';});
+ syncEvSpecsToRdw();
+ const variant=[r.variant?.name,r.variant?.slug,r.trim?.name,r.trim?.slug].filter(Boolean).join(' · ');
+ window.vvaSelectedEvVariantLabel=variant;
+ const chem=r.battery?.chemistry?String(r.battery.chemistry).toUpperCase():'niet gespecificeerd';
+ if($('evSpecLookupStatus'))$('evSpecLookupStatus').innerHTML='<b>EV-uitvoering bevestigd</b><br>'+escapeMarketHtml(v('make')+' '+v('model'))+(variant?' · '+escapeMarketHtml(variant):'')+' ('+ctx.year+')<br>Bruto: '+(gross||'niet beschikbaar')+' kWh · Netto: '+(net||'niet beschikbaar')+' kWh · WLTP: '+(range||'niet beschikbaar')+' km · AC: '+(ac||'niet beschikbaar')+' kW · DC: '+(dc||'niet beschikbaar')+' kW.<br><small>Bron: OpenEV Data. Fabrieks-/modelwaarden, geen actuele batterijmeting.</small>';
+ if($('evTestSource'))$('evTestSource').value='OpenEV Data – modelspecificaties';
+ if($('evNotes'))$('evNotes').value='OpenEV Data modelwaarden voor '+(variant||'bevestigde uitvoering')+'. Accutype: '+chem+'. Geen actuele batterijmeting.';
+}
+
+async function lookupEvSpecsFromDataset(rdwRequestId,requestedPlate){
+ const status=$('evSpecLookupStatus');if(!status)return;
+ const plate=cleanPlate(requestedPlate||v('plate')),sequence=++vvaEvLookupSequence;
+ const current=()=>rdwRequestId===rdwLookupSequence&&sequence===vvaEvLookupSequence&&plate===cleanPlate(v('plate'))&&plate===vvaEvVehicleKey;
+ const make=v('make'),model=v('model'),year=Number(String(v('first')||'').slice(0,4)),fuel=evNorm(v('fuel'));
+ const hybridClass=String(v('hybridClass')||'').toUpperCase();
+ const isPhev=hybridClass==='OVC-HEV'||/^PHEV/i.test(v('evDriveType'));
+ const isBev=!isPhev&&(/elektr|electric|battery|accu/.test(fuel)||/^BEV/i.test(v('evDriveType')));
+ if(!make||!model||!year){status.textContent='Geen EV-modelgegevens ingevuld: RDW leverde onvoldoende merk-, model- of datumgegevens.';return;}
+ if(!isBev&&!isPhev){status.textContent='RDW-profiel bevestigt geen BEV of plug-inhybride. Er zijn geen EV-modelwaarden ingevuld.';return;}
+ if(isPhev){status.textContent='PHEV herkend via RDW. Er worden geen BEV-accu- of laadwaarden overgenomen.';return;}
+ status.textContent='BEV herkend via RDW. Exacte merk-, model- en jaargelijkheid wordt gecontroleerd…';
+ try{
+  const rows=await loadOpenEvDataset();if(!current())return;
+  const m=evNorm(make),mo=evNorm(model);
+  const candidates=rows.map(r=>{
+   const brand=evNorm(r.make?.name||r.brand?.name||r.brand||r.make||''),md=evNorm(r.model?.name||r.model_name||r.model||'');
+   const aliases=(Array.isArray(r.aliases)?r.aliases:[]).map(evNorm),y=Number(r.year||r.model_year||0);
+   return brand===m&&(md===mo||aliases.includes(mo))&&y===year?{r}:null;
+  }).filter(Boolean);
+  if(!current())return;
+  if(!candidates.length){status.textContent='Geen exacte EV-modelmatch voor '+make+' '+model+' ('+year+'). Er zijn geen technische modelwaarden ingevuld. Controleer de uitvoering of vul gegevens handmatig in.';return;}
+  window.vvaEvCandidateRecords=candidates.map(x=>x.r);
+  window.vvaEvCandidateContext={plate,key:plate,make,model,year,sequence};
+  const options=candidates.map((x,i)=>{
+   const r=x.r,w=Array.isArray(r.range?.rated)?r.range.rated.find(y=>String(y.cycle||'').toLowerCase()==='wltp'):null;
+   const gross=evFirstNumber(r.battery?.pack_capacity_kwh_gross,r.battery?.capacity_gross_kwh),net=evFirstNumber(r.battery?.pack_capacity_kwh_net,r.battery?.capacity_net_kwh,r.battery?.capacity_kwh),range=evFirstNumber(w?.range_km);
+   const variant=[r.variant?.name,r.variant?.slug,r.trim?.name,r.trim?.slug].filter(Boolean).join(' · ');
+   return '<option value="'+i+'">'+escapeMarketHtml([variant||'Uitvoering niet gespecificeerd',gross?gross+' kWh bruto':'',net?net+' kWh netto':'',range?range+' km WLTP':''].filter(Boolean).join(' · '))+'</option>';
+  }).join('');
+  status.innerHTML='<b>'+ (candidates.length===1?'Exacte EV-modelmatch gevonden':'Meerdere mogelijke EV-uitvoeringen') +'</b><br>'+escapeMarketHtml(make)+' '+escapeMarketHtml(model)+' ('+year+').<br>Controleer en bevestig de juiste uitvoering. Tot de bevestiging blijven de EV-modelvelden leeg.<br><label for="vvaEvVariantChoice">Uitvoering</label><select id="vvaEvVariantChoice" style="width:100%;padding:12px;border:1px solid #b8d1ef;border-radius:10px;margin:6px 0"><option value="">Kies de juiste uitvoering…</option>'+options+'</select><button type="button" class="secondary" onclick="applyVvaEvVariant()">Bevestig uitvoering en vul EV-specificaties in</button>';
+ }catch(error){if(current())status.textContent='EV-specificaties konden niet worden geladen. Er zijn geen oude waarden behouden. '+(error?.message||'Onbekende fout');}
+}
+
+function autoFillEvFromVehicle(source='RDW Open Data'){
+ // Vul EV-velden automatisch, maar overschrijf nooit eerder handmatig ingevoerde waarden.
+ const copyIfBlank=(target,sourceId)=>{const value=v(sourceId);if($(target)&&!v(target)&&value!=='')$(target).value=value};
+ if(v('plate'))$('evPlate').value=v('plate');
+ copyIfBlank('evMileage','km');copyIfBlank('evWltp','range');
+ copyIfBlank('evMotorPower','epower');
+ if(!$('evTestSource').value){const option=[...$('evTestSource').options].find(o=>o.value==='RDW Open Data');if(option)$('evTestSource').value='RDW Open Data';}
+ const notes='Automatisch overgenomen uit '+source+'. Accucapaciteit (kWh), gemeten resterende capaciteit en SOH zijn niet betrouwbaar beschikbaar via de gebruikte openbare RDW/VIN-bronnen; vul deze uitsluitend in op basis van fabrikantdocumentatie of een batterijrapport.';
+ if(!$('evNotes').value)$('evNotes').value=notes;
+}
+function syncEvSpecsToRdw(){
+ // Toon EV-specificaties ook in het RDW-voertuigoverzicht, met expliciete bronvermelding.
+ const pairs=[
+  ['battery','evGrossKwh'],['rdwBatteryNet','evReferenceKwh'],
+  ['range','evWltp'],['rdwAcCharge','evAcPower'],
+  ['rdwDcCharge','evDcPower'],['rdwEvConsumption','evConsumption']
+ ];
+ let copied=0;
+ for(const [target,source] of pairs){
+  const value=v(source);
+  if($(target) && value!=='' && value!==null && value!==undefined){
+   $(target).value=value; copied++;
+  }
+ }
+ if($('rdwEvSpecSource')){
+  const src=v('evTestSource');
+  $('rdwEvSpecSource').value=src || (copied?'EV Check / handmatige invoer':'Nog niet beschikbaar');
+ }
+}
+function copyVehicleToEv(){
+ autoFillEvFromVehicle('voertuiggegevens in VVA');
+ syncEvSpecsToRdw();
+ $('evResult').textContent='Beschikbare voertuiggegevens overgenomen. Bestaande handmatige EV-invoer is behouden. Vul accucapaciteit en batterijmetingen aan met fabrikantdocumentatie of een batterijrapport.';
+}
+function calculateEvCheck(){
+ const soh=v('evSoh')===''?null:Number(v('evSoh')), ref=n('evReferenceKwh'), measured=n('evMeasuredKwh');
+ if(soh!==null&&(!Number.isFinite(soh)||soh<0||soh>100)){alert('SOH moet tussen 0 en 100 procent liggen.');return}
+ if(ref>0&&measured>0&&measured>ref*1.2){alert('Controleer de capaciteit: de gemeten waarde is meer dan 120% van de referentiecapaciteit. Controleer of beide waarden dezelfde definitie gebruiken.');return}
+ const out=[];
+ const derivedSoh=(ref>0&&measured>0)?(measured/ref*100):null;
+ if(soh!==null)out.push('Ingevoerde SOH: <b>'+soh.toLocaleString('nl-NL')+'%</b>');
+ if(ref>0)out.push('Referentie bruikbare capaciteit: '+ref.toLocaleString('nl-NL')+' kWh');
+ if(measured>0)out.push('Gemeten resterende capaciteit: <b>'+measured.toLocaleString('nl-NL')+' kWh</b>');
+ if(derivedSoh!==null)out.push('Berekende SOH op basis van capaciteit: <b>'+derivedSoh.toLocaleString('nl-NL',{maximumFractionDigits:1})+'%</b> (rekenkundige indicatie, geen onafhankelijke batterijtest)');
+ if(derivedSoh!==null&&derivedSoh>100)out.push('<b>Controlepunt:</b> berekende SOH is hoger dan 100%. Controleer of referentie- en meetcapaciteit dezelfde definitie en meetmethode gebruiken.')
+ if(soh!==null&&ref>0)out.push('Capaciteit op basis van referentie × ingevoerde SOH: '+(ref*soh/100).toLocaleString('nl-NL',{maximumFractionDigits:1})+' kWh (rekenkundige afleiding, geen meting)');
+ if(soh!==null&&derivedSoh!==null&&Math.abs(soh-derivedSoh)>=5)out.push('<b>Controlepunt:</b> ingevoerde SOH en uit capaciteit berekende SOH verschillen minimaal 5 procentpunt. Controleer meetmethode en referentiecapaciteit.');
+ if(v('evMotorPower'))out.push('Elektrisch motorvermogen: '+n('evMotorPower')+' kW');
+ if(v('evWltp'))out.push('WLTP-actieradius: '+n('evWltp')+' km'); if(v('evRealRange'))out.push('Praktische actieradius: '+n('evRealRange')+' km');
+ if(v('evConsumption'))out.push('Ingevoerd verbruik: '+n('evConsumption')+' kWh/100 km');
+ if(!out.length){$('evResult').textContent='Vul minimaal één batterij- of actieradiusgegeven in.';return}
+ $('evResult').innerHTML=out.join('<br>')+'<hr><small>Bron: '+(v('evTestSource')?esc(v('evTestSource')):'niet opgegeven')+(v('evTestDate')?' · controledatum '+esc(v('evTestDate')):'')+'. VVA heeft de batterij niet zelfstandig getest; resultaten zijn gebaseerd op jouw invoer.</small>';
+}
+function calculateEvProfessional(){
+ const min=n('evCellMin'),max=n('evCellMax');
+ if(v('evCellMin')!==''&&v('evCellMax')!==''&&max<min){alert('De hoogste celspanning kan niet lager zijn dan de laagste celspanning.');return}
+ const items=[];
+ if(v('evTestMethod'))items.push('Testmethode: <b>'+esc(v('evTestMethod'))+'</b>');
+ if(v('evTester'))items.push('Uitvoerder: '+esc(v('evTester')));
+ if(v('evTestDate'))items.push('Meetdatum: '+esc(v('evTestDate')));
+ if(v('evTestSource'))items.push('Bron: '+esc(v('evTestSource')));
+ if(v('evSoh'))items.push('Gerapporteerde SoH: <b>'+n('evSoh').toLocaleString('nl-NL')+'%</b>');
+ if(v('evCellMin')!==''&&v('evCellMax')!=='')items.push('Verschil hoogste/laagste celspanning: '+(max-min).toLocaleString('nl-NL',{maximumFractionDigits:3})+' V (registratie; beoordeling volgens voertuigspecifieke testnorm)');
+ if(v('evBatteryTemp'))items.push('Batterijtemperatuur tijdens test: '+n('evBatteryTemp').toLocaleString('nl-NL')+' °C');
+ if(v('evFaultCodes'))items.push('Foutcodes / opmerkingen: '+esc(v('evFaultCodes')));
+ if(v('evReportReference'))items.push('Rapportreferentie: '+esc(v('evReportReference')));
+ if(!items.length){$('evProfessionalResult').textContent='Vul eerst gegevens uit een daadwerkelijk diagnoserapport in.';return}
+ $('evProfessionalResult').innerHTML=items.join('<br>')+'<hr><small>Deze gegevens zijn door de gebruiker vastgelegd. VVA heeft geen voertuigdiagnose uitgevoerd en trekt zonder voertuigspecifieke grenswaarden geen conclusie over celbalans of veiligheid.</small>';
+}
+function calculateEvRange(){
+ const consumption=n('evConsumption');let capacity=n('evMeasuredKwh');
+ if(!(capacity>0)){capacity=n('evReferenceKwh');if(capacity>0&&v('evSoh')!=='')capacity=capacity*n('evSoh')/100;}
+ if(!(capacity>0&&consumption>0)){ $('evRangeResult').textContent='Vul bruikbare capaciteit (of referentiecapaciteit plus SoH) en verbruik groter dan nul in.';return; }
+ const range=capacity/consumption*100;
+ $('evRangeResult').innerHTML='Berekende actieradius: <b>'+Math.round(range).toLocaleString('nl-NL')+' km</b><br>Gebruikte capaciteit: '+capacity.toLocaleString('nl-NL',{maximumFractionDigits:1})+' kWh · Verbruik: '+consumption.toLocaleString('nl-NL')+' kWh/100 km<hr><small>Rekenkundige indicatie op basis van ingevoerde waarden; geen WLTP-waarde of garantie voor de praktijk.</small>';
+}
+function calculateEvCosts(){
+ const kwh=n('evConsumption'),ep=n('evElectricityPrice'),litres=n('evPetrolConsumption'),pp=n('evPetrolPrice'),annual=n('evAnnualKm');
+ if(!(kwh>0&&ep>0&&litres>0&&pp>0)){alert('Vul EV-verbruik, laadprijs, benzineverbruik en benzineprijs groter dan nul in.');return}
+ const ev=kwh/100*ep,petrol=litres/100*pp,diff=petrol-ev;
+ let html='Elektrisch: <b>'+money(ev)+'</b> per 100 km<br>Benzine: <b>'+money(petrol)+'</b> per 100 km<br>Verschil: '+(diff>=0?'elektrisch goedkoper met ':'elektrisch duurder met ')+ '<b>'+money(Math.abs(diff))+'</b> per 100 km';
+ if(annual>0)html+='<hr>Indicatief per jaar ('+annual.toLocaleString('nl-NL')+' km):<br>Elektrisch: '+money(ev*annual/100)+'<br>Benzine: '+money(petrol*annual/100)+'<br>Verschil: <b>'+money(Math.abs(diff)*annual/100)+'</b>';
+ $('evCostResult').innerHTML=html+'<br><small>Gebaseerd op uitsluitend de ingevulde prijzen en verbruiken; geen rekening gehouden met laadverlies, onderhoud, belasting of vaste kosten.</small>';
+}
+function clearEvCheck(){['evPlate','evMileage','evMotorPower','evGrossKwh','evReferenceKwh','evMeasuredKwh','evSoh','evWltp','evRealRange','evConsumption','evAcPower','evDcPower','evTestDate','evTestSource','evNotes','evElectricityPrice','evAnnualKm','evPetrolConsumption','evPetrolPrice','evTestMethod','evTester','evCellMin','evCellMax','evBatteryTemp','evFaultCodes','evReportReference'].forEach(id=>{if($(id))$(id).value=''});$('evResult').textContent='EV-velden gewist.';$('evCostResult').textContent='Vul verbruik, energieprijzen en eventueel jaarkilometrage in.';$('evProfessionalResult').textContent='Nog geen professionele meetgegevens verwerkt.';$('evRangeResult').textContent='Vul bruikbare capaciteit en verbruik in om een indicatie te berekenen.';}
+function copyVehicleToValuation(){
+ $('valuationPlate').value=v('plate');
+ if(v('km'))$('valuationMileage').value=v('km');
+ if(v('catalogue'))$('valuationConsumerPrice').value=v('catalogue');
+ if(!$('valuationDate').value)$('valuationDate').value=new Date().toISOString().slice(0,10);
+ $('valuationResult').textContent='Kenteken en beschikbare voertuiggegevens overgenomen. Open de ANWB Koerslijst en vul daarna de waardes hier in.';
+}
+function saveValuation(){
+ if(!v('valuationPlate')&&!v('plate')){alert('Vul eerst een kenteken in of neem de voertuiggegevens over.');return}
+ if(!v('dayValue')&&!v('tradeValue')){alert('Vul minimaal de dagwaarde of inruilwaarde in.');return}
+ if(!v('valuationPlate'))$('valuationPlate').value=v('plate');
+ if(!$('valuationDate').value)$('valuationDate').value=new Date().toISOString().slice(0,10);
+ const d=getData(),i=dossiers.findIndex(x=>x.id===d.id);
+ if(i<0)dossiers.push(d);else dossiers[i]=d;
+ currentId=d.id;localStorage.setItem('vva_check_dossiers',JSON.stringify(dossiers));renderDossiers();
+ const day=n('dayValue'),trade=n('tradeValue');
+ $('valuationResult').innerHTML='<b>Waardering opgeslagen in dossier.</b>'+(day&&trade?'<br>Verschil dagwaarde en inruilwaarde: '+money(day-trade):'');
+}
+function clearValuation(){['valuationPlate','valuationMileage','valuationConsumerPrice','dayValue','tradeValue','valuationDate','valuationNotes'].forEach(id=>$(id).value='');$('valuationResult').textContent='Waarderingsvelden gewist. De al opgeslagen dossiergegevens blijven bewaard.';}
+function getData(){let o={};ids.forEach(k=>o[k]=v(k));o.id=currentId||'vva-'+Date.now();o.savedAt=new Date().toISOString();return o}
+function saveRecord(){if(!v('plate')&&!v('vin')){alert('Vul eerst kenteken of VIN in.');return}const d=getData(),i=dossiers.findIndex(x=>x.id===d.id);if(i<0)dossiers.push(d);else dossiers[i]=d;currentId=d.id;localStorage.setItem('vva_check_dossiers',JSON.stringify(dossiers));renderDossiers();renderLastVehicle();$('status').textContent='Dossier lokaal opgeslagen.'}
+function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function renderDossiers(){$('records').innerHTML=dossiers.length?dossiers.map((d,i)=>'<div class="dossier"><span><b>'+esc(d.plate||d.vin)+' – '+esc((d.make||'')+' '+(d.model||''))+'</b><br><small>'+new Date(d.savedAt).toLocaleString('nl-NL')+'</small></span><span><button class="secondary" onclick="loadDossier('+i+')">Open</button> <button class="secondary" onclick="deleteDossier('+i+')">Verwijder</button></span></div>').join(''):'Nog geen dossiers opgeslagen.'}
+function loadDossier(i){const d=dossiers[i];ids.forEach(k=>set(k,d[k]||''));currentId=d.id;showTab('vehicle',document.querySelector('.tab'))}
+function deleteDossier(i){if(confirm('Dossier verwijderen uit deze browser?')){dossiers.splice(i,1);localStorage.setItem('vva_check_dossiers',JSON.stringify(dossiers));renderDossiers()}}
+function newRecord(){if(!confirm('Nieuw leeg dossier starten?'))return;ids.forEach(k=>{if($(k)&&k!=='rdwsource')$(k).value=''});$('rdwsource').value='Nog niet opgehaald';currentId=null}
+function download(name,data,type){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([data],{type}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1200)}
+function exportCSV(){const rows=[ids,...dossiers.map(d=>ids.map(k=>d[k]||''))],csv='\ufeff'+rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(';')).join('\r\n');download('VVA-Check-dossiers.csv',csv,'text/csv;charset=utf-8')}
+function exportJSON(){download('VVA-Check-dossiers.json',JSON.stringify(dossiers,null,2),'application/json')}
+renderDossiers();
+renderLastVehicle();
+renderVehicleHistory();
+try{const savedLocation=localStorage.getItem('vva_energy_location');if(savedLocation)$('energyLocation').value=savedLocation;}catch(e){console.debug('[VVA]',e)}
+try{if(getGoogleMapsKey())$('energyStatus').textContent='Google Maps-sleutel is op dit apparaat ingesteld. Zoek een plaats of postcode en laad de locaties.';}catch(e){console.debug('[VVA]',e)}
+// Locatie wordt uitsluitend handmatig via plaats of postcode opgezocht; geen GPS-aanvraag.
+
+document.addEventListener('DOMContentLoaded',function(){
+ const plateInput=document.getElementById('plate');
+ if(plateInput) plateInput.addEventListener('input',function(){
+   const start=this.selectionStart, end=this.selectionEnd;
+   this.value=this.value.toUpperCase();
+   try{this.setSelectionRange(start,end)}catch(e){console.debug('[VVA]',e)}
+ });
+});
+
+// Kentekenfotoherkenning via de bestaande beveiligde Cloudflare Worker.
+// De foto wordt pas naar OpenAI verstuurd nadat de gebruiker zelf een foto maakt/k kiest.
+let platePhotoObjectUrl = null, platePhotoImage = null, plateAiBusy = false;
+
+// Accepteer alleen bekende Nederlandse kentekenpatronen; willekeurige woorden
+// zoals AURORE mogen nooit automatisch in het kentekenveld terechtkomen.
+function isDutchPlateCandidate(value){
+ const p=cleanPlate(String(value||''));
+ return [
+  /^[A-Z]{2}[0-9]{3}[A-Z]$/, /^[0-9]{2}[A-Z]{3}[0-9]$/,
+  /^[0-9]{2}[A-Z]{2}[0-9]{2}$/, /^[A-Z]{2}[0-9]{2}[A-Z]{2}$/, /^[A-Z]{2}[A-Z]{2}[0-9]{2}$/,
+  /^[0-9]{2}[0-9]{2}[A-Z]{2}$/, /^[0-9][A-Z]{3}[0-9]{2}$/, /^[A-Z][0-9]{2}[A-Z]{3}$/,
+  /^[A-Z][0-9]{3}[A-Z]{2}$/, /^[A-Z]{3}[0-9]{2}[A-Z]$/, /^[0-9]{2}[A-Z]{3}[A-Z]$/
+ ].some(re=>re.test(p));
+}
+function formatDutchPlate(value){
+ const p=cleanPlate(String(value||''));
+ const formats=[
+  /^([A-Z]{2})([0-9]{2})([0-9]{2})$/,/^([0-9]{2})([0-9]{2})([A-Z]{2})$/,
+  /^([0-9]{2})([A-Z]{2})([0-9]{2})$/,/^([A-Z]{2})([0-9]{2})([A-Z]{2})$/,
+  /^([A-Z]{2})([A-Z]{2})([0-9]{2})$/,/^([0-9]{2})([A-Z]{2})([A-Z]{2})$/,
+  /^([0-9]{2})([0-9]{3})([A-Z])$/,/^([A-Z]{2})([0-9]{3})([A-Z])$/,
+  /^([A-Z])([0-9]{3})([A-Z]{2})$/,/^([0-9])([A-Z]{3})([0-9]{2})$/,
+  /^([A-Z])([0-9]{2})([A-Z]{3})$/
+ ];
+ for(const re of formats){const m=p.match(re);if(m)return m.slice(1).join('-');}
+ return p;
+}
+function closePlatePhotoPanel(){
+ const panel=$('plateCropPanel'); if(panel)panel.style.display='none';
+ if(platePhotoObjectUrl){URL.revokeObjectURL(platePhotoObjectUrl);platePhotoObjectUrl=null;}
+ platePhotoImage=null;
+}
+function plateCanvasData(image, rect, maxWidth=1800, quality=.9, enhance=false){
+ const sx=Math.max(0,Math.floor(rect?.x||0)), sy=Math.max(0,Math.floor(rect?.y||0));
+ const sw=Math.min(image.naturalWidth-sx,Math.floor(rect?.w||image.naturalWidth));
+ const sh=Math.min(image.naturalHeight-sy,Math.floor(rect?.h||image.naturalHeight));
+ const scale=Math.min(2.5,maxWidth/Math.max(1,sw));
+ const c=document.createElement('canvas');
+ c.width=Math.max(1,Math.round(sw*scale)); c.height=Math.max(1,Math.round(sh*scale));
+ const x=c.getContext('2d',{willReadFrequently:true});
+ x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';
+ x.drawImage(image,sx,sy,sw,sh,0,0,c.width,c.height);
+ if(enhance){
+  try{
+   const frame=x.getImageData(0,0,c.width,c.height),d=frame.data;
+   // Mild contrast + grayscale; preserves the glyph shapes without aggressive thresholding.
+   for(let i=0;i<d.length;i+=4){
+    const gray=.299*d[i]+.587*d[i+1]+.114*d[i+2];
+    const v=Math.max(0,Math.min(255,(gray-128)*1.28+128));
+    d[i]=d[i+1]=d[i+2]=v;
+   }
+   x.putImageData(frame,0,0);
+  }catch(_){console.debug('[VVA]',_)}
+ }
+ return c.toDataURL('image/jpeg',quality);
+}
+async function readPlatePhoto(input){
+ const file=input?.files?.[0]; if(input)input.value=''; if(!file)return;
+ const status=$('plateOcrStatus');
+ if(!file.type||!file.type.startsWith('image/')){status.textContent='Kies een foto in JPG-, PNG- of HEIC-formaat.';return;}
+ if(file.size>15*1024*1024){status.textContent='De foto is groter dan 15 MB. Kies een kleinere foto.';return;}
+ closePlatePhotoPanel();status.textContent='Foto wordt geopend…';
+ try{
+  platePhotoObjectUrl=URL.createObjectURL(file);
+  const img=new Image();
+  img.onload=async()=>{
+   platePhotoImage=img;
+   const preview=$('plateAutoPreview');if(preview)preview.src=platePhotoObjectUrl;
+   const panel=$('plateCropPanel');if(panel)panel.style.display='block';
+   await recognizeSelectedPlate();
+  };
+  img.onerror=()=>{status.textContent='De foto kon niet worden geopend. Kies een JPG- of PNG-foto.';closePlatePhotoPanel();};
+  img.src=platePhotoObjectUrl;
+ }catch(err){status.textContent='Foto openen mislukt: '+(err.message||'onbekende fout');closePlatePhotoPanel();}
+}
+async function recognizeSelectedPlate(){
+ if(plateAiBusy)return;
+ const status=$('plateOcrStatus');
+ if(!platePhotoImage){status.textContent='Maak eerst een foto van het kenteken.';return;}
+ plateAiBusy=true;
+ try{
+  status.textContent='Foto analyseren: volledige foto, vergrote uitsneden en contrastverbeterde versie…';
+  const w=platePhotoImage.naturalWidth||platePhotoImage.width;
+  const h=platePhotoImage.naturalHeight||platePhotoImage.height;
+  const full=plateCanvasData(platePhotoImage,{x:0,y:0,w,h},1600,.86,false);
+  const lower=plateCanvasData(platePhotoImage,{x:0,y:Math.round(h*.38),w,h:Math.round(h*.62)},1800,.92,false);
+  const midLower=plateCanvasData(platePhotoImage,{x:0,y:Math.round(h*.52),w,h:Math.round(h*.43)},1800,.92,true);
+  const imageCrops=[lower,midLower];
+  const response=await fetch('https://vva-ai-kenteken.vangompelruud.workers.dev/recognize',{
+   method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({image:full,imageCrop:lower,imageCrops})
+  });
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(result.error||('AI-koppeling gaf HTTP '+response.status));
+  const candidates=[...(result.candidates||[]),result.plate||''].map(x=>cleanPlate(String(x))).filter(isDutchPlateCandidate);
+  const unique=[...new Set(candidates)];
+  if(unique.length!==1){
+   status.textContent=unique.length>1
+    ?'De foto levert meerdere mogelijke kentekens op. Maak een scherpere foto recht van voren; er wordt geen gok ingevuld.'
+    :(result.reason||'Kenteken niet betrouwbaar gelezen. Houd de camera recht voor de plaat en zorg voor meer licht.');
+   return;
+  }
+  const plate=unique[0];
+  $('plate').value=formatDutchPlate(plate);
+  status.textContent='Kenteken '+formatDutchPlate(plate)+' herkend. RDW controleert nu of dit kenteken bestaat…';
+  closePlatePhotoPanel();
+  await lookupRDW();
+ }catch(err){
+  status.textContent='Fotoherkenning niet gelukt: '+(err.message||'onbekende fout')+'. Je kunt opnieuw proberen of het kenteken handmatig invoeren.';
+ }finally{plateAiBusy=false;}
+}
+
+// Toetsenbordbediening voor de tabs (pijltjes, Home, End).
+(function(){
+ const bar = document.querySelector('.tabs'); if(!bar) return;
+ bar.addEventListener('keydown', e => {
+  const tabs = [...bar.querySelectorAll('[role="tab"]')], i = tabs.indexOf(document.activeElement);
+  if(i < 0) return;
+  let j = null;
+  if(e.key === 'ArrowRight') j = (i + 1) % tabs.length;
+  else if(e.key === 'ArrowLeft') j = (i - 1 + tabs.length) % tabs.length;
+  else if(e.key === 'Home') j = 0;
+  else if(e.key === 'End') j = tabs.length - 1;
+  if(j === null) return;
+  e.preventDefault(); tabs[j].focus(); tabs[j].click();
+ });
+})();
+
