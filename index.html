@@ -1026,7 +1026,7 @@ function saveLastVehicle(){
   history=history.filter(x=>isValidDutchHistoryPlate(x.plate));
   if(data.plate){
    history=history.filter(x=>String(x.plate).toUpperCase().replace(/[^A-Z0-9]/g,'')!==data.plate);
-   history.unshift({plate:data.plate,make:data.make,model:data.model,year:data.year,photo:data.photo,vin:data.vin,savedAt:data.savedAt});
+   history.unshift({plate:data.plate,make:data.make,model:data.model,year:data.year,vin:data.vin,savedAt:data.savedAt});
   }
   localStorage.setItem('vva_plate_history',JSON.stringify(history.slice(0,5)));
  }catch(e){}
@@ -1043,9 +1043,11 @@ function renderVehicleHistory(){
   a=a.filter(x=>isValidDutchHistoryPlate(x.plate)).slice(0,5);
   localStorage.setItem('vva_plate_history',JSON.stringify(a));
   panel.style.display=a.length?'block':'none';
-  list.innerHTML=a.map(x=>'<div class="history-item vehicle-history-card" style="display:flex;align-items:center;gap:14px;padding:12px;margin:8px 0;border:1px solid #d7e4f4;border-radius:12px;background:linear-gradient(135deg,#f8fbff,#edf5ff)">'+
-   (x.photo&&x.photoMatch==='model-match'?'<img src="'+esc(x.photo)+'" alt="Passende modelafbeelding" style="width:120px;height:76px;object-fit:contain;border-radius:8px;background:#f1f4f8;flex:0 0 120px">':'<div style="width:120px;height:76px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:#eef2f7;flex:0 0 120px;font-size:28px">🚘</div>')+
-   '<div style="flex:1;min-width:0"><b>'+esc([x.make,x.model,x.year].filter(Boolean).join(' ')||'Voertuig')+'</b><small style="display:block;color:#64748b;margin:3px 0 8px">Kenteken: '+esc(x.plate)+'</small><small style="display:block;color:#64748b;margin:0 0 8px">Passende modelafbeelding</small><button type="button" class="secondary" data-history-plate="'+esc(x.plate)+'">Gegevens opnieuw tonen</button></div></div>').join('');
+  // Geschiedenis bevat uitsluitend tekst; voertuigfoto's blijven alleen bij het actuele voertuig zichtbaar.
+  a=a.map(x=>({plate:x.plate,make:x.make||'',model:x.model||'',year:x.year||'',vin:x.vin||'',savedAt:x.savedAt||''}));
+  localStorage.setItem('vva_plate_history',JSON.stringify(a));
+  list.innerHTML=a.map(x=>'<div class="history-item" style="display:flex;align-items:center;gap:14px;padding:14px;margin:8px 0;border:1px solid #d7e4f4;border-radius:12px;background:linear-gradient(135deg,#f8fbff,#edf5ff)">'+
+   '<div style="flex:1;min-width:0"><b>'+esc([x.make,x.model,x.year].filter(Boolean).join(' ')||'Voertuig')+'</b><small>Kenteken: '+esc(x.plate)+'</small></div><button type="button" class="secondary" data-history-plate="'+esc(x.plate)+'">Gegevens opnieuw tonen</button></div>').join('');
  }catch(e){}
 }
 async function loadHistoryPlate(plate){
