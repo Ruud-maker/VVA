@@ -734,12 +734,10 @@ async function updateVehiclePhoto(){
  if(!make||!model){clearVehiclePhoto();saveLastVehicle();return}
  const request=++vehiclePhotoRequest;
  const year=(v('first')||'').slice(0,4);
- const version=(v('vehicleType')||'').trim();
- const body=(v('body')||'').trim();
- const query=[make,model,version,year,'car'].filter(Boolean).join(' ');
+ const query=[make,model,year].filter(Boolean).join(' ');
  const panel=$('vehiclePhotoPanel'), img=$('vehiclePhoto');
- $('vehiclePhotoTitle').textContent=[make,model,version,year].filter(Boolean).join(' ');
- $('vehiclePhotoNote').textContent='Zoeken naar een foto die aantoonbaar bij merk en model past…';
+ $('vehiclePhotoTitle').textContent=[make,model,year].filter(Boolean).join(' ');
+ $('vehiclePhotoNote').textContent='Foto zoeken op uitsluitend merk, type en bouwjaar…';
  panel.style.display='block';
  img.removeAttribute('src');
  img.dataset.matchStatus='';
@@ -759,13 +757,13 @@ async function updateVehiclePhoto(){
     const hasMake=makeTokens.every(t=>title.includes(t));
     const hasModel=modelTokens.every(t=>title.includes(t));
     const hasYear=!yearToken||title.includes(yearToken);
-    const score=(hasMake?5:0)+(hasModel?8:0)+(hasYear?3:0);
-    return {page:p,score};
+    const score=(hasMake?5:0)+(hasModel?8:0)+(hasYear?5:0);
+    return {page:p,score,hasYear};
   }).filter(x=>x.score>=13&&x.page.imageinfo?.[0]?.thumburl);
   candidates.sort((a,b)=>b.score-a.score);
   const chosen=candidates[0];
   if(!chosen){
-    $('vehiclePhotoNote').textContent='Geen voldoende passende foto gevonden voor dit merk en model. Er wordt bewust geen willekeurige auto getoond.';
+    $('vehiclePhotoNote').textContent='Geen passende foto gevonden op basis van merk, type en bouwjaar. Er wordt bewust geen willekeurige auto getoond.';
     img.dataset.matchStatus='not-found';
     saveLastVehicle();
     return;
@@ -775,7 +773,7 @@ async function updateVehiclePhoto(){
   img.src=chosen.page.imageinfo[0].thumburl;
   img.onload=()=>{
     if(request!==vehiclePhotoRequest)return;
-    $('vehiclePhotoNote').textContent='Passende modelafbeelding: '+(chosen.page.title||'Wikimedia Commons')+'. Dit is een modelmatch, geen foto die de individuele auto of kentekenhouder bewijst.';
+    $('vehiclePhotoNote').textContent='Foto gezocht op merk, type en bouwjaar: '+(chosen.page.title||'Wikimedia Commons')+'. Dit is een passende modelafbeelding, geen bewijsfoto van de individuele auto.';
     saveLastVehicle();
   };
   img.onerror=()=>{
