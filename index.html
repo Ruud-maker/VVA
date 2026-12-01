@@ -723,38 +723,73 @@ async function recognizeSelectedPlate(){
 let vehiclePhotoRequest=0;
 function clearVehiclePhoto(){
  const panel=$('vehiclePhotoPanel'); if(panel)panel.style.display='none';
- const img=$('vehiclePhoto'); if(img)img.removeAttribute('src');
+ const img=$('vehiclePhoto');
+ if(img){img.removeAttribute('src');img.dataset.matchStatus='';img.dataset.sourceTitle='';}
+}
+function normalizePhotoToken(value){
+ return String(value||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 }
 async function updateVehiclePhoto(){
  const make=v('make').trim(), model=v('model').trim();
  if(!make||!model){clearVehiclePhoto();saveLastVehicle();return}
  const request=++vehiclePhotoRequest;
  const year=(v('first')||'').slice(0,4);
- const query=[make,model,year,'car'].filter(Boolean).join(' ');
+ const version=(v('vehicleType')||'').trim();
+ const body=(v('body')||'').trim();
+ const query=[make,model,version,year,'car'].filter(Boolean).join(' ');
  const panel=$('vehiclePhotoPanel'), img=$('vehiclePhoto');
- $('vehiclePhotoTitle').textContent=[make,model,year].filter(Boolean).join(' ');
- $('vehiclePhotoNote').textContent='Passende voertuigfoto zoeken…';
+ $('vehiclePhotoTitle').textContent=[make,model,version,year].filter(Boolean).join(' ');
+ $('vehiclePhotoNote').textContent='Zoeken naar een foto die aantoonbaar bij merk en model past…';
  panel.style.display='block';
  img.removeAttribute('src');
+ img.dataset.matchStatus='';
+ img.dataset.sourceTitle='';
  try{
-  const url='https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch='+encodeURIComponent('filetype:bitmap '+query)+'&gsrnamespace=6&gsrlimit=12&prop=imageinfo&iiprop=url&iiurlwidth=900&format=json&origin=*';
+  const url='https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch='+encodeURIComponent('filetype:bitmap '+query)+'&gsrnamespace=6&gsrlimit=30&prop=imageinfo&iiprop=url&iiurlwidth=900&format=json&origin=*';
   const response=await fetch(url);
   if(!response.ok)throw new Error('Afbeeldingendatabase niet bereikbaar');
   const data=await response.json();
   if(request!==vehiclePhotoRequest)return;
   const pages=Object.values(data.query?.pages||{});
-  const tokens=[make,model].map(x=>x.toLowerCase());
-  const candidates=pages.filter(p=>{
-    const title=(p.title||'').toLowerCase();
-    return tokens.every(t=>title.includes(t)) && p.imageinfo?.[0]?.thumburl;
-  });
-  const chosen=candidates[0]||pages.find(p=>p.imageinfo?.[0]?.thumburl);
-  if(!chosen){$('vehiclePhotoNote').textContent='Geen geschikte openbare voertuigfoto gevonden. De voertuiggegevens blijven gewoon beschikbaar.';saveLastVehicle();return}
-  img.src=chosen.imageinfo[0].thumburl;
-  img.onload=()=>{if(request===vehiclePhotoRequest){$('vehiclePhotoNote').textContent='Openbare afbeelding via Wikimedia Commons. De foto kan een andere uitvoering of modeljaar tonen.';saveLastVehicle()}};
-  img.onerror=()=>{$('vehiclePhotoNote').textContent='De gevonden afbeelding kon niet worden geladen.';saveLastVehicle()};
+  const makeTokens=normalizePhotoToken(make).split(' ').filter(t=>t.length>1);
+  const modelTokens=normalizePhotoToken(model).split(' ').filter(t=>t.length>1);
+  const yearToken=year && Number(year)>=2000 ? year : '';
+  const candidates=pages.map(p=>{
+    const title=normalizePhotoToken((p.title||'').replace(/^file /,''));
+    const hasMake=makeTokens.every(t=>title.includes(t));
+    const hasModel=modelTokens.every(t=>title.includes(t));
+    const hasYear=!yearToken||title.includes(yearToken);
+    const score=(hasMake?5:0)+(hasModel?8:0)+(hasYear?3:0);
+    return {page:p,score};
+  }).filter(x=>x.score>=13&&x.page.imageinfo?.[0]?.thumburl);
+  candidates.sort((a,b)=>b.score-a.score);
+  const chosen=candidates[0];
+  if(!chosen){
+    $('vehiclePhotoNote').textContent='Geen voldoende passende foto gevonden voor dit merk en model. Er wordt bewust geen willekeurige auto getoond.';
+    img.dataset.matchStatus='not-found';
+    saveLastVehicle();
+    return;
+  }
+  img.dataset.matchStatus='model-match';
+  img.dataset.sourceTitle=chosen.page.title||'';
+  img.src=chosen.page.imageinfo[0].thumburl;
+  img.onload=()=>{
+    if(request!==vehiclePhotoRequest)return;
+    $('vehiclePhotoNote').textContent='Passende modelafbeelding: '+(chosen.page.title||'Wikimedia Commons')+'. Dit is een modelmatch, geen foto die de individuele auto of kentekenhouder bewijst.';
+    saveLastVehicle();
+  };
+  img.onerror=()=>{
+    if(request!==vehiclePhotoRequest)return;
+    img.dataset.matchStatus='not-found';
+    $('vehiclePhotoNote').textContent='De gevonden afbeelding kon niet worden geladen. Er wordt geen andere, mogelijk verkeerde auto getoond.';
+    saveLastVehicle();
+  };
  }catch(e){
-  if(request===vehiclePhotoRequest)$('vehiclePhotoNote').textContent='Geen foto beschikbaar; controleer de internetverbinding. De voertuiggegevens zijn wel opgehaald.';
+  if(request===vehiclePhotoRequest){
+    img.dataset.matchStatus='not-found';
+    $('vehiclePhotoNote').textContent='Geen passende foto beschikbaar. De voertuiggegevens zijn wel opgehaald.';
+    saveLastVehicle();
+  }
  }
 }
 
@@ -984,7 +1019,7 @@ function saveLastVehicle(){
  const fields={};vehicleFields.forEach(id=>fields[id]=v(id));
  const clean=String(v('plate')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
  const validPlate=isValidDutchHistoryPlate(clean);
- const data={...fields,fields,plate:validPlate?clean:'',vin:v('vin'),make:v('make'),model:v('model'),year:(v('first')||'').slice(0,4),photo:$('vehiclePhoto')?.src||'',savedAt:new Date().toISOString()};
+ const data={...fields,fields,plate:validPlate?clean:'',vin:v('vin'),make:v('make'),model:v('model'),year:(v('first')||'').slice(0,4),photo:($('vehiclePhoto')?.dataset.matchStatus==='model-match'?$('vehiclePhoto').src:''),photoSource:($('vehiclePhoto')?.dataset.sourceTitle||''),photoMatch:($('vehiclePhoto')?.dataset.matchStatus||'not-found'),savedAt:new Date().toISOString()};
  if(!data.plate&&!data.vin)return;
  try{
   localStorage.setItem('vva_last_vehicle',JSON.stringify(data));
@@ -1011,8 +1046,8 @@ function renderVehicleHistory(){
   localStorage.setItem('vva_plate_history',JSON.stringify(a));
   panel.style.display=a.length?'block':'none';
   list.innerHTML=a.map(x=>'<div class="history-item vehicle-history-card" style="display:flex;align-items:center;gap:14px;padding:12px;margin:8px 0;border:1px solid #d7e4f4;border-radius:12px;background:linear-gradient(135deg,#f8fbff,#edf5ff)">'+
-   (x.photo?'<img src="'+esc(x.photo)+'" alt="Voertuigfoto" style="width:120px;height:76px;object-fit:contain;border-radius:8px;background:#f1f4f8;flex:0 0 120px">':'<div style="width:120px;height:76px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:#eef2f7;flex:0 0 120px;font-size:28px">🚘</div>')+
-   '<div style="flex:1;min-width:0"><b>'+esc([x.make,x.model,x.year].filter(Boolean).join(' ')||'Voertuig')+'</b><small style="display:block;color:#64748b;margin:3px 0 8px">Kenteken: '+esc(x.plate)+'</small><button type="button" class="secondary" data-history-plate="'+esc(x.plate)+'">Gegevens opnieuw tonen</button></div></div>').join('');
+   (x.photo&&x.photoMatch==='model-match'?'<img src="'+esc(x.photo)+'" alt="Passende modelafbeelding" style="width:120px;height:76px;object-fit:contain;border-radius:8px;background:#f1f4f8;flex:0 0 120px">':'<div style="width:120px;height:76px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:#eef2f7;flex:0 0 120px;font-size:28px">🚘</div>')+
+   '<div style="flex:1;min-width:0"><b>'+esc([x.make,x.model,x.year].filter(Boolean).join(' ')||'Voertuig')+'</b><small style="display:block;color:#64748b;margin:3px 0 8px">Kenteken: '+esc(x.plate)+'</small><small style="display:block;color:#64748b;margin:0 0 8px">Passende modelafbeelding</small><button type="button" class="secondary" data-history-plate="'+esc(x.plate)+'">Gegevens opnieuw tonen</button></div></div>').join('');
  }catch(e){}
 }
 async function loadHistoryPlate(plate){
@@ -1035,7 +1070,7 @@ async function restoreLastVehicle(){
   const fields=d.fields||null;
   if(fields){Object.entries(fields).forEach(([id,value])=>{if($(id))$(id).value=value??'';});}
   else {$('plate').value=d.plate||'';$('vin').value=d.vin||'';$('make').value=d.make||'';$('model').value=d.model||'';}
-  if(d.photo){$('vehiclePhotoPanel').style.display='block';$('vehiclePhoto').src=d.photo;$('vehiclePhotoTitle').textContent=[d.make,d.model,d.year].filter(Boolean).join(' ')}
+  if(d.photo&&d.photoMatch==='model-match'){$('vehiclePhotoPanel').style.display='block';$('vehiclePhoto').src=d.photo;$('vehiclePhoto').dataset.matchStatus='model-match';$('vehiclePhoto').dataset.sourceTitle=d.photoSource||'';$('vehiclePhotoTitle').textContent=[d.make,d.model,d.year].filter(Boolean).join(' ');$('vehiclePhotoNote').textContent='Opgeslagen passende modelafbeelding. Dit is geen bewijsfoto van de individuele auto.'}
   updateEnergyVehicleHint();
   const hasDetails=fields&&Object.values(fields).some(x=>String(x||'').trim());
   if(!hasDetails&&d.plate){$('status').textContent='Oud opgeslagen kenteken gevonden. De voertuiggegevens worden opnieuw bij RDW opgehaald…';await lookupRDW();}
