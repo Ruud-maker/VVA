@@ -57,6 +57,7 @@
     <div><b id="vehiclePhotoTitle">Voertuig</b><div class="hint" id="vehiclePhotoNote">Afbeelding gevonden op Wikimedia Commons; controleer of de uitvoering overeenkomt.</div></div>
   </div>
 </div>
+<div id="evSpecLookupStatus" hidden class="result" role="status" aria-live="polite" style="margin:10px 0">Na invoer van een kenteken raadpleegt VVA de RDW-gegevens en bepaalt automatisch of het om een BEV of PHEV gaat. Aanvullende modelgegevens worden alleen ingevuld als de uitvoering betrouwbaar kan worden herkend.</div>
 <div class="columns">
 <div class="panel card"><div class="cardhead">🚘 Voertuiggegevens (RDW)</div><div class="cardbody"><div class="vehiclegrid">
 <label for="make">Merk</label><input id="make"/><label for="model">Model</label><input id="model"/>
@@ -244,7 +245,7 @@
   <div class="cardhead">⚡ EV Check – batterij, actieradius &amp; gebruikskosten</div>
   <div class="cardbody">
    <p class="hint">De EV Check heeft twee niveaus. De gratis basischeck gebruikt voertuiggegevens, fabrikantgegevens en eigen invoer. De professionele batterijcheck legt meetresultaten uit een onafhankelijke test of voertuigdiagnose vast. VVA leest zelf geen OBD-data uit en voert geen fysieke accutest uit; niet-gemeten waarden worden nooit als gemeten gepresenteerd.</p>
-   <div id="evSpecLookupStatus" class="result" role="status" aria-live="polite" style="margin:10px 0">Na invoer van een kenteken raadpleegt VVA de RDW-gegevens en bepaalt automatisch of het om een BEV of PHEV gaat. Aanvullende modelgegevens worden alleen ingevuld als de uitvoering betrouwbaar kan worden herkend.</div>
+   <p class="hint" id="evSpecMovedHint">De EV-uitvoering en de EV-specificaties kies en bevestig je op het tabblad <a href="#vehicle" onclick="showTab('vehicle',document.getElementById('tab-vehicle'));return false">Voertuig</a>, onder de voertuigfoto.</p>
    <div class="vehiclegrid" style="margin:10px 0"><label for="evDriveType">Aandrijftype volgens RDW</label><input id="evDriveType" readonly placeholder="Wordt bepaald na kentekenopvraag"></div>
    <div class="grid2" style="margin:12px 0">
     <div class="result"><b>⚡ Niveau 1 – EV Basischeck</b><p class="hint">Voertuiggegevens, capaciteit, WLTP, praktijkverbruik, actieradius en energiekosten.</p></div>

@@ -2552,6 +2552,17 @@ async function recognizeSelectedPlate(){
  document.addEventListener('click', function(e){ var j = e.target && e.target.getAttribute && e.target.getAttribute('data-j'); if(j) jump(j); });
  setInterval(update, 500); update();
 
+ // Groepen sluiten en samenvatting verversen bij elke nieuwe opvraging (kenteken, foto, dossier of VIN)
+ function collapseGroups(){ Array.prototype.forEach.call(document.querySelectorAll('.vgroup'), function(d, i){ d.open = (i === 0); }); }
+ ['lookupRDW','checkVIN'].forEach(function(n){
+  var orig = window[n]; if(typeof orig !== 'function') return;
+  window[n] = async function(){
+   collapseGroups();
+   try{ return await orig.apply(this, arguments); }
+   finally{ last = ''; update(); }
+  };
+ });
+
  // 3. Lange statische toelichtingen inklappen
  try{
   Array.prototype.slice.call(document.querySelectorAll('.hint')).forEach(function(el){
@@ -2562,4 +2573,14 @@ async function recognizeSelectedPlate(){
    el.parentNode.replaceChild(d, el); d.appendChild(s); d.appendChild(el);
   });
  }catch(e){ console.debug('[VVA]', e); }
+})();
+
+
+/* EV-uitvoeringskeuze staat onder de voertuigfoto: alleen tonen zodra er een melding of keuze is */
+(function(){
+ var s = document.getElementById('evSpecLookupStatus'); if(!s) return;
+ var init = s.textContent;
+ function sync(){ s.hidden = (s.textContent === init); }
+ try{ new MutationObserver(sync).observe(s, {childList:true, characterData:true, subtree:true}); }catch(e){ console.debug('[VVA]', e); }
+ sync();
 })();
