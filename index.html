@@ -126,6 +126,21 @@ textarea{min-height:75px}
 .pwa-toast button{flex:none;padding:6px 12px;background:#fff;color:#091d50}
 @media (display-mode:standalone){body{padding-bottom:env(safe-area-inset-bottom)}}
 
+/* --- Layout v2 --- */
+@media (max-width:700px){.hero{background-size:100% auto!important;background-repeat:no-repeat!important;background-position:center top!important;height:auto!important;min-height:0!important;aspect-ratio:1199/243}}
+@media (pointer:coarse){button,select,input:not([type=checkbox]):not([type=radio]),.tab{min-height:44px}.panel button,.actions button{padding-top:10px;padding-bottom:10px}}
+.vgroup{border:1px solid #b8d1ef;border-radius:10px;margin:8px 0;background:#fff}
+.vgroup>summary{padding:12px 14px;font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:center;color:#0452a5}
+.vgroup>.vehiclegrid{padding:0 10px 10px}
+.more{margin:6px 0}.more>summary{cursor:pointer;color:#0452a5;font-size:13px;padding:6px 0;min-height:32px}
+.hint{color:#34507d}
+.vsum{margin:10px 0;padding:14px 16px;border:2px solid #0876cf;border-radius:14px;background:#fff}
+.vsum .t{font-size:20px;font-weight:700;color:#0452a5}.vsum .c{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.vsum .c span{background:#eaf3ff;border:1px solid #b8d1ef;border-radius:999px;padding:4px 10px;font-size:13px}
+.vsum .ok{background:#c8f2c5!important;border-color:#8fd08a!important}.vsum .bad{background:#ffd9d9!important;border-color:#e59a9a!important}
+.vsum .a{display:flex;flex-wrap:wrap;gap:8px}.vsum .a button{flex:1 1 140px}
+.rvg{text-transform:none}
+
 </style><meta name="description" content="VVA Check: haal RDW-voertuiggegevens op via kenteken of VIN, controleer terugroepacties, vergelijk marktprijzen en bereken waarde, BPM en EV-kosten."/>
 <meta property="og:type" content="website"/><meta property="og:locale" content="nl_NL"/>
 <meta property="og:title" content="VVA Check – Vehicle Valuation Assistant"/>
@@ -455,7 +470,7 @@ textarea{min-height:75px}
 <p class="hint">Dossiers worden lokaal in deze browser bewaard. Exporteer regelmatig een back-up. Dossiers worden door VVA niet op een server bewaard. Zoekopdrachten (kenteken, VIN, locatie) en kentekenfoto’s worden wel naar externe diensten gestuurd; zie “Privacy” onderaan de pagina.</p>
 <div class="actions"><button onclick="saveRecord()">Huidig dossier opslaan</button><button class="secondary" onclick="exportCSV()">CSV export</button><button class="secondary" onclick="exportJSON()">JSON export</button><button class="secondary" onclick="window.print()">Print / PDF</button><button class="secondary" onclick="newRecord()">Nieuw dossier</button></div><h3>Opgeslagen dossiers</h3><div id="records">Nog geen dossiers opgeslagen.</div>
 </div></div></section>
-<section class="panel footer"><div class="actions"><button class="secondary" onclick="window.print()">▤ PDF rapport</button><button class="secondary" onclick="exportCSV()">▦ Excel / CSV export</button><button class="secondary" onclick="exportJSON()">CSV / JSON</button><button class="secondary" onclick="window.print()">▣ Printen</button><button class="secondary" onclick="showTab('dossier',document.querySelectorAll('.tab')[4])">◉ Voorbeeld rapport</button></div><div class="rvg">RVG</div></section>
+<section class="panel footer"><div class="actions"><button class="secondary" onclick="window.print()">▤ PDF rapport</button><button class="secondary" onclick="exportCSV()">▦ Excel / CSV export</button><button class="secondary" onclick="exportJSON()">CSV / JSON</button><button class="secondary" onclick="window.print()">▣ Printen</button><button class="secondary" onclick="showTab('dossier',document.querySelectorAll('.tab')[4])">◉ Voorbeeld rapport</button></div><div class="rvg">rvg</div></section>
 <p class="hint" style="text-align:center"><a href="over-ons.html">Over ons</a> · <a href="contact.html">Contact</a> · <a href="privacy.html">Privacy</a></p>
 <p class="hint" style="text-align:center">VVA Check – Vehicle Valuation Assistant · Altijd een goed inzicht in uw voertuig</p>
 <section class="panel" style="padding:14px 16px;margin-top:10px"><b>Handige uitleg</b><ul class="hint" style="margin:6px 0 0"><li><a href="bpm-uitleg.html">BPM uitgelegd: wat is het en hoe wordt het berekend?</a></li><li><a href="apk-uitleg.html">APK uitgelegd: wanneer is keuren verplicht?</a></li><li><a href="terugroepacties.html">Terugroepacties: zo check je een auto</a></li><li><a href="ev-batterij-check.html">EV-batterij check: capaciteit, SoH en actieradius</a></li></ul></section>
@@ -2994,6 +3009,90 @@ async function recognizeSelectedPlate(){
  });
 })();
 
+
+
+/* VVA layout v2: velden groeperen, samenvatting, korte toelichtingen */
+(function(){
+ 'use strict';
+ var $ = function(id){ return document.getElementById(id); };
+ // 1. Voertuigvelden in uitklapbare groepen
+ try{
+  var make = $('make'), grid = make && make.closest('.vehiclegrid');
+  if(grid){
+   var pairs = [], cur = null;
+   Array.prototype.slice.call(grid.children).forEach(function(el){
+    if(el.tagName === 'LABEL'){ cur = {label: el, nodes: [el]}; pairs.push(cur); }
+    else if(cur){ cur.nodes.push(el); } else { pairs.push({label: null, nodes: [el]}); }
+   });
+   var BASIS = ['make','model','first','km','fuel','color','apk','power','category','body'];
+   var G = [['basis','Basisgegevens',null],['bat','Batterij en laden',/accu|actieradius|laad|EV-|elektrisch|hybride|modelbron/i],['env','Verbruik en milieu',/verbruik|CO|emissie/i],['mass','Gewicht en trekgewicht',/massa|trek|gewicht/i],['dim','Afmetingen',/lengte|breedte|hoogte|wielbasis/i],['reg','Registratie en keuring',/datum|tenaam|import|APK|teller|registr|categorie/i],['other','Overige techniek',null]];
+   var buckets = {}; G.forEach(function(g){ buckets[g[0]] = []; });
+   pairs.forEach(function(p){
+    var id = '', t = '';
+    p.nodes.forEach(function(n){ if(!id && n.id) id = n.id; });
+    if(p.label){ id = id || p.label.getAttribute('for') || ''; t = p.label.textContent; }
+    var k = null;
+    if(BASIS.indexOf(id) >= 0) k = 'basis';
+    else G.forEach(function(g){ if(!k && g[2] && g[2].test(t)) k = g[0]; });
+    buckets[k || 'other'].push(p);
+   });
+   var wrap = document.createElement('div');
+   G.forEach(function(g, i){
+    var b = buckets[g[0]]; if(!b.length) return;
+    var d = document.createElement('details'); d.className = 'vgroup'; if(g[0] === 'basis') d.open = true;
+    var s = document.createElement('summary'); s.textContent = g[1] + ' (' + b.length + ')'; d.appendChild(s);
+    var gg = document.createElement('div'); gg.className = 'vehiclegrid';
+    b.forEach(function(p){ p.nodes.forEach(function(n){ gg.appendChild(n); }); });
+    d.appendChild(gg); wrap.appendChild(d);
+   });
+   grid.parentNode.replaceChild(wrap, grid);
+  }
+ }catch(e){ console.debug('[VVA]', e); }
+
+ // 2. Samenvattingskaart bovenaan het resultaat
+ var sum = null, last = '';
+ function val(id){ var e = $(id); return e ? (e.value || '').trim() : ''; }
+ function fmt(d){ var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d); return m ? m[3] + '-' + m[2] + '-' + m[1] : d; }
+ function jump(txt){ var h = Array.prototype.find.call(document.querySelectorAll('.cardhead'), function(x){ return x.textContent.indexOf(txt) >= 0; }); if(h) h.scrollIntoView({behavior:'smooth', block:'start'}); }
+ function build(){
+  var cols = $('make') && $('make').closest('.columns'); if(!cols || sum) return;
+  sum = document.createElement('section'); sum.className = 'vsum'; sum.hidden = true; sum.setAttribute('aria-live', 'polite');
+  cols.parentNode.insertBefore(sum, cols);
+ }
+ function update(){
+  build(); if(!sum) return;
+  var mk = val('make'), md = val('model'), sig = mk + '|' + md + '|' + val('first');
+  if(!mk && !md){ sum.hidden = true; last = ''; return; }
+  var chips = [], apk = val('apk'), today = new Date().toISOString().slice(0, 10);
+  if(val('first')) chips.push('<span>Eerste toelating ' + fmt(val('first')) + '</span>');
+  if(val('fuel')) chips.push('<span>' + val('fuel') + '</span>');
+  if(val('power')) chips.push('<span>' + val('power') + ' kW</span>');
+  if(val('km')) chips.push('<span>' + val('km') + ' km</span>');
+  if(apk) chips.push('<span class="' + (apk >= today ? 'ok' : 'bad') + '">APK ' + (apk >= today ? 'geldig tot ' : 'verlopen op ') + fmt(apk) + '</span>');
+  var esc = function(s){ return s.replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); };
+  sum.innerHTML = '<div class="t">🚘 ' + esc((mk + ' ' + md).trim()) + '</div><div class="c">' + chips.join('') + '</div>' +
+   '<div class="a"><button type="button" class="secondary" data-j="Terugroepacties">⚠️ Terugroepacties</button><button type="button" class="secondary" data-j="Vergelijkbare">📊 Occasions</button><button type="button" class="secondary" data-j="Voertuiggegevens">📋 Alle gegevens</button></div>';
+  sum.hidden = false;
+  if(sig !== last){
+   var typing = document.activeElement && /^(make|model)$/.test(document.activeElement.id);
+   if(!last && !typing && !window.VVA_DEMO) sum.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'start'});
+   last = sig;
+  }
+ }
+ document.addEventListener('click', function(e){ var j = e.target && e.target.getAttribute && e.target.getAttribute('data-j'); if(j) jump(j); });
+ setInterval(update, 500); update();
+
+ // 3. Lange statische toelichtingen inklappen
+ try{
+  Array.prototype.slice.call(document.querySelectorAll('.hint')).forEach(function(el){
+   if(el.id || el.closest('details, footer, nav, .privacy')) return;
+   if((el.textContent || '').length < 220) return;
+   var d = document.createElement('details'); d.className = 'more';
+   var s = document.createElement('summary'); s.textContent = 'Meer uitleg';
+   el.parentNode.replaceChild(d, el); d.appendChild(s); d.appendChild(el);
+  });
+ }catch(e){ console.debug('[VVA]', e); }
+})();
 
 </script>
 </body></html>
