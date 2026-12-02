@@ -158,7 +158,13 @@
   </div>
   <div id="energyMap" style="display:none;width:100%;height:320px;border-radius:12px;overflow:hidden;margin:10px 0" aria-label="Kaart met laadpunten"></div>
   <div id="energyVehicleHint" class="hint">Voer eerst een kenteken of VIN in om brandstof en voertuigtype te herkennen.</div>
-  <div id="energyStatus" class="status" aria-live="polite">VVA probeert automatisch je locatie op te halen. Geef toestemming of vul een plaats of postcode in.</div>
+  <div id="energyFilters" class="result" style="margin:10px 0;padding:12px;display:grid;gap:6px">
+<b>Filters</b>
+<label for="energyRadius">Zoekstraal</label><select id="energyRadius"><option value="5">5 km</option><option value="10" selected>10 km</option><option value="25">25 km</option></select>
+<label for="energySort">Sorteren op</label><select id="energySort"><option value="distance">Afstand</option><option value="power">Vermogen (alleen laadpunten)</option></select>
+<label for="energyMinPower">Minimaal laadvermogen (alleen laadpunten)</label><select id="energyMinPower"><option value="0">Alle</option><option value="22">22 kW of meer</option><option value="50">Snelladen: 50 kW of meer</option><option value="150">Ultrasnel: 150 kW of meer</option></select>
+</div>
+<div id="energyStatus" class="status" aria-live="polite">VVA probeert automatisch je locatie op te halen. Geef toestemming of vul een plaats of postcode in.</div>
   <div id="energyResults" style="display:grid;gap:8px;margin-top:10px"></div>
   <div id="chargingPriceSummary" class="result" style="margin-top:12px;display:none"></div>
   <div id="fuelPriceSummary" class="result" style="margin-top:12px;display:none"></div>

@@ -697,7 +697,9 @@ async function getChargingPriceSummary(){
   providers.sort((a,b)=>a.mediaan_per_kwh-b.mediaan_per_kwh);
   if(!providers.length)throw Error('Geen tarieven per aanbieder gepubliceerd');
   const best=providers[0];
+  window.energyChargePrice={perKwh:Number(best.mediaan_per_kwh),provider:String(best.beheerder||''),city:city};
   const priceText='Indicatie '+esc(best.beheerder)+': € '+Number(best.mediaan_per_kwh).toFixed(2).replace('.',',')+' / kWh (laagste aanbieder-mediaan in '+esc(city)+')';
+  window.energyPriceText=priceText;
   document.querySelectorAll('.energy-card.charging-card').forEach(card=>{
     let price=card.querySelector('.charging-card-price');
     if(!price){price=document.createElement('div');price.className='charging-card-price';const links=card.querySelector('.energy-links');if(links)card.insertBefore(price,links);else card.appendChild(price);}
@@ -706,7 +708,9 @@ async function getChargingPriceSummary(){
   });
   box.style.display='block';
   box.innerHTML='<b>Laagste aanbieder in '+esc(city)+' (plaatsmediaan)</b><div style="font-size:22px;font-weight:800;margin:5px 0">€ '+Number(best.mediaan_per_kwh).toFixed(2).replace('.',',')+' / kWh</div><div>'+esc(best.beheerder)+' · '+Number(best.laadpunten||0).toLocaleString('nl-NL')+' laadpunten met tarief</div><small>Gepeild: '+esc(data.gepeild||'onbekend')+'. Dit is de laagste mediaan van aanbieders in deze plaats, niet noodzakelijk de goedkoopste individuele laadpaal naast je.</small><div><a href="https://www.paalprijs.nl/" target="_blank" rel="noopener">Bron en lokale laadpaalzoeker: Paalprijs</a></div>';
+  if(typeof renderChargeCost==='function')renderChargeCost();
  }catch(e){
+  window.energyChargePrice=null;window.energyPriceText='';
   box.style.display='block';
   box.innerHTML='<b>Laadpaalprijzen niet beschikbaar</b><div class="hint">'+esc(e.message)+'. Bekijk de tarieven van aanbieders in de Paalprijs-zoeker.</div><a href="https://www.paalprijs.nl/" target="_blank" rel="noopener">Open Paalprijs</a>';
  }
@@ -827,7 +831,7 @@ async function enrichGoogleChargingPrices(googleItems){
  }catch(e){return googleItems;}
 }
 async function getOsmFuelStations(){
- const around='(around:10000,'+energyPoint.lat+','+energyPoint.lon+')';
+ const around='(around:'+(energyRadiusKm()*1000)+','+energyPoint.lat+','+energyPoint.lon+')';
  const query='[out:json][timeout:25];(node'+around+'[amenity=fuel];way'+around+'[amenity=fuel];);out center tags;';
  const d=await fetchOverpass(query);
  return (d.elements||[]).map(x=>{
@@ -836,40 +840,34 @@ async function getOsmFuelStations(){
  }).filter(Boolean).sort((a,b)=>a.distance-b.distance).slice(0,12);
 }
 async function getOsmChargingStations(){
- const around='(around:10000,'+energyPoint.lat+','+energyPoint.lon+')';
+ const around='(around:'+(energyRadiusKm()*1000)+','+energyPoint.lat+','+energyPoint.lon+')';
  const query='[out:json][timeout:25];(node'+around+'[amenity=charging_station];way'+around+'[amenity=charging_station];relation'+around+'[amenity=charging_station];);out center tags;';
  const data=await fetchOverpass(query);
  return (data.elements||[]).map(x=>{
   const lat=x.lat??x.center?.lat,lon=x.lon??x.center?.lon;
   if(lat==null||lon==null)return null;
   const tags=x.tags||{};
-  return {name:tags.name||tags.operator||'Openbaar laadpunt',operator:tags.operator||'',address:[tags['addr:street'],tags['addr:housenumber'],tags['addr:postcode'],tags['addr:city']].filter(Boolean).join(', '),lat:Number(lat),lon:Number(lon),type:'charging_station',tags,power:tags.capacity||tags['socket:type2']||'',connectors:Object.keys(tags).filter(k=>k.startsWith('socket:')).join(', '),price:null,distance:haversineKm(energyPoint,{lat:Number(lat),lon:Number(lon)}),source:'OpenStreetMap'};
- }).filter(x=>x&&x.distance<=10).sort((a,b)=>a.distance-b.distance);
+  return {name:tags.name||tags.operator||'Openbaar laadpunt',operator:tags.operator||'',address:[tags['addr:street'],tags['addr:housenumber'],tags['addr:postcode'],tags['addr:city']].filter(Boolean).join(', '),lat:Number(lat),lon:Number(lon),type:'charging_station',tags,power:osmPowerLabel(tags),maxKw:osmMaxKw(tags),points:Number(tags.capacity)||null,connectors:Object.keys(tags).filter(k=>k.startsWith('socket:')).join(', '),price:null,distance:haversineKm(energyPoint,{lat:Number(lat),lon:Number(lon)}),source:'OpenStreetMap'};
+ }).filter(x=>x&&x.distance<=energyRadiusKm()).sort((a,b)=>a.distance-b.distance);
 }
 async function searchEnergyNearby(){
  clearEnergyResults('Nieuwe locaties worden opgehaald…');
+ const cc=$('energyChargeCost');if(cc){cc.hidden=true;cc.innerHTML='';cc.dataset.sig='';}
+ window.energyChargePrice=null;window.energyPriceText='';
  if(!energyPoint){$('energyStatus').textContent='Geef toestemming voor GPS of zoek handmatig op plaats of postcode.';return}
  updateEnergyVehicleHint();
  const fuel=(v('fuel')||'').toLowerCase(),isElectric=fuel.includes('elektr')||fuel.includes('electric');
- $('energyStatus').textContent=(isElectric?'Laadpunten':'Tankstations')+' binnen 10 km worden gezocht…';
+ const radius=energyRadiusKm();
+ $('energyStatus').textContent=(isElectric?'Laadpunten':'Tankstations')+' binnen '+radius+' km worden gezocht…';
  try{
-  let items=isElectric?await getOsmChargingStations():await getOsmFuelStations();
-  if(!items.length)throw new Error('Geen '+(isElectric?'laadpunten':'tankstations')+' gevonden binnen 10 km in OpenStreetMap.');
-  $('energyStatus').textContent=items.length+' '+(isElectric?'laadpunten':'tankstations')+' gevonden binnen 10 km via OpenStreetMap. Dichtstbijzijnde staan bovenaan.';
-  const mapSearchUrl='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent((isElectric?'laadstations':'tankstations')+' near '+energyPoint.lat+','+energyPoint.lon);
-  $('energyResults').innerHTML='<div style="margin-bottom:6px"><a class="button secondary" href="'+mapSearchUrl+'" target="_blank" rel="noopener">Bekijk alle '+(isElectric?'laadstations':'tankstations')+' in Google Maps</a></div>'+items.map(x=>{
-   const tags=x.tags||{};
-   const address=x.address||[tags['addr:street'],tags['addr:housenumber'],tags['addr:postcode'],tags['addr:city']].filter(Boolean).join(', ')||'Adres niet beschikbaar';
-   const detail=isElectric?['vermogen '+(x.power||'niet vermeld'),x.operator].filter(Boolean).join(' · '):[tags.brand||tags.operator,tags.opening_hours].filter(Boolean).join(' · ');
-   const distance=Number(x.distance).toFixed(2).replace('.',',')+' km';
-   const maps='https://www.google.com/maps/dir/?api=1&destination='+x.lat+','+x.lon+'&travelmode=driving';
-   return '<div class="energy-card charging-card"><b>'+esc(x.name|| (isElectric?'Openbaar laadpunt':'Tankstation'))+'</b><div>'+esc(address)+'</div><div>'+esc(detail)+'</div><div><b>'+distance+'</b> · OpenStreetMap</div><div class="energy-links"><a href="'+maps+'" target="_blank" rel="noopener">Route / kaart</a></div></div>';
-  }).join('');
+  const items=isElectric?await getOsmChargingStations():await getOsmFuelStations();
+  if(!items.length)throw new Error('Geen '+(isElectric?'laadpunten':'tankstations')+' gevonden binnen '+radius+' km in OpenStreetMap.');
+  energyItems=items;energyIsElectric=isElectric;energyShown=20;energyRadiusUsed=radius;
+  renderEnergyResults();
   if(isElectric&&typeof getChargingPriceSummary==='function')getChargingPriceSummary();
  }catch(e){
-  const searchUrl='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent((isElectric?'laadstations':'tankstations')+' near '+energyPoint.lat+','+energyPoint.lon);
-  $('energyStatus').innerHTML=esc('OpenStreetMap kon de lijst niet laden: '+e.message+' Je kunt de locaties wel rechtstreeks in Google Maps bekijken.');
-  $('energyResults').innerHTML='<a class="button secondary" href="'+searchUrl+'" target="_blank" rel="noopener">Open '+(isElectric?'laadstations':'tankstations')+' in Google Maps</a>';
+  $('energyStatus').innerHTML=esc('OpenStreetMap kon de lijst niet laden: '+e.message+' Je kunt de locaties wel rechtstreeks in je kaart-app bekijken.');
+  $('energyResults').innerHTML=mapsSearchHtml(isElectric);
  }
 }
 function calcBpm(){return calcBpmFromImport()}
@@ -2583,4 +2581,117 @@ async function recognizeSelectedPlate(){
  function sync(){ s.hidden = (s.textContent === init); }
  try{ new MutationObserver(sync).observe(s, {childList:true, characterData:true, subtree:true}); }catch(e){ console.debug('[VVA]', e); }
  sync();
+})();
+
+
+/* VVA energy v2: Apple Maps-routes, filters, juist laadvermogen en laadkosten */
+let energyItems=[],energyIsElectric=false,energyShown=20,energyRadiusUsed=10;
+function energyRadiusKm(){const e=document.getElementById('energyRadius'),n=Number(e&&e.value);return n>0?n:10}
+function isIosDevice(){return /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)}
+function osmMaxKw(tags){
+ let max=null;
+ Object.keys(tags||{}).forEach(k=>{
+  if(!/(^|:)(output|maxpower)$/i.test(k))return;
+  String(tags[k]).split(';').forEach(part=>{
+   const m=/(\d+(?:[.,]\d+)?)\s*(kw|mw|w)?/i.exec(part);if(!m)return;
+   let val=parseFloat(m[1].replace(',','.'));const u=(m[2]||'kw').toLowerCase();
+   if(u==='w')val/=1000;else if(u==='mw')val*=1000;
+   if(Number.isFinite(val)&&val>0&&(max==null||val>max))max=val;
+  });
+ });
+ return max;
+}
+function osmPowerLabel(tags){const kw=osmMaxKw(tags);return kw==null?'':(Number.isInteger(kw)?String(kw):kw.toFixed(1).replace('.',','))+' kW'}
+function osmConnectorLabel(tags){
+ const map={type2_combo:'CCS',type2:'Type 2',chademo:'CHAdeMO',tesla_supercharger:'Tesla',type1:'Type 1'},out=[];
+ Object.keys(map).forEach(k=>{const val=(tags||{})['socket:'+k];if(val&&val!=='no')out.push(map[k])});
+ return out.join(', ');
+}
+function routeHtml(x){
+ const g='https://www.google.com/maps/dir/?api=1&destination='+x.lat+','+x.lon+'&travelmode=driving';
+ if(isIosDevice())return '<a href="https://maps.apple.com/?daddr='+x.lat+','+x.lon+'&dirflg=d" target="_blank" rel="noopener">Route in Apple Maps</a> · <a href="'+g+'" target="_blank" rel="noopener">Google Maps</a>';
+ return '<a href="'+g+'" target="_blank" rel="noopener">Route / kaart</a>';
+}
+function mapsSearchHtml(isElectric){
+ const what=isElectric?'laadstations':'tankstations',p=energyPoint||{lat:0,lon:0};
+ const g='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(what+' near '+p.lat+','+p.lon);
+ let h='<div style="margin-bottom:6px;display:flex;gap:8px;flex-wrap:wrap">';
+ if(isIosDevice())h+='<a class="button secondary" href="https://maps.apple.com/?q='+encodeURIComponent(isElectric?'laadstation':'tankstation')+'&sll='+p.lat+','+p.lon+'" target="_blank" rel="noopener">Bekijk alle '+what+' in Apple Maps</a>';
+ return h+'<a class="button secondary" href="'+g+'" target="_blank" rel="noopener">'+(isIosDevice()?'Google Maps':'Bekijk alle '+what+' in Google Maps')+'</a></div>';
+}
+function applyEnergyPriceText(){
+ if(!window.energyPriceText)return;
+ document.querySelectorAll('.energy-card.charging-card').forEach(card=>{
+  let price=card.querySelector('.charging-card-price');
+  if(!price){price=document.createElement('div');price.className='charging-card-price';const links=card.querySelector('.energy-links');if(links)card.insertBefore(price,links);else card.appendChild(price);}
+  price.style.cssText='margin:8px 0;font-weight:700;color:#14532d';price.textContent=window.energyPriceText;
+ });
+}
+function energyCardHtml(x,isElectric){
+ const tags=x.tags||{};
+ const address=x.address||[tags['addr:street'],tags['addr:housenumber'],tags['addr:postcode'],tags['addr:city']].filter(Boolean).join(', ')||'Adres niet beschikbaar';
+ let detail,badge='';
+ if(isElectric){
+  const parts=[x.maxKw!=null?'max. '+x.power:'vermogen niet vermeld',osmConnectorLabel(tags),x.points?x.points+(x.points===1?' laadpunt':' laadpunten'):'',x.operator].filter(Boolean);
+  detail=parts.join(' · ');
+  if(x.maxKw>=150)badge='<span class="pw ultra">ultrasnel</span>';else if(x.maxKw>=50)badge='<span class="pw fast">snellader</span>';
+ }else detail=[tags.brand||tags.operator,tags.opening_hours].filter(Boolean).join(' · ');
+ const distance=Number(x.distance).toFixed(2).replace('.',',')+' km';
+ return '<div class="energy-card charging-card"><b>'+esc(x.name||(isElectric?'Openbaar laadpunt':'Tankstation'))+'</b>'+badge+'<div>'+esc(address)+'</div><div>'+esc(detail)+'</div><div><b>'+distance+'</b> · OpenStreetMap</div><div class="energy-links">'+routeHtml(x)+'</div></div>';
+}
+function renderEnergyResults(){
+ const box=$('energyResults');if(!box)return;
+ const el=energyIsElectric,minKw=el?Number(($('energyMinPower')||{}).value)||0:0,sort=($('energySort')||{}).value||'distance';
+ let list=energyItems.slice(),hidden=0;
+ if(minKw)list=list.filter(x=>{if(x.maxKw==null){hidden++;return false}return x.maxKw>=minKw});
+ if(el&&sort==='power')list.sort((a,b)=>(b.maxKw||0)-(a.maxKw||0)||a.distance-b.distance);else list.sort((a,b)=>a.distance-b.distance);
+ const label=el?'laadpunten':'tankstations';
+ let msg=list.length+' van '+energyItems.length+' '+label+' binnen '+energyRadiusUsed+' km via OpenStreetMap. '+((el&&sort==='power')?'Hoogste vermogen staat bovenaan.':'Dichtstbijzijnde staan bovenaan.');
+ if(hidden)msg+=' '+hidden+' zonder bekend vermogen '+(hidden===1?'is':'zijn')+' verborgen.';
+ $('energyStatus').textContent=msg;
+ if(!list.length){box.innerHTML=mapsSearchHtml(el)+'<div class="hint">Geen resultaten met deze filters. Zet het minimale vermogen lager of vergroot de straal.</div>';return}
+ const shown=list.slice(0,energyShown);
+ box.innerHTML=mapsSearchHtml(el)+shown.map(x=>energyCardHtml(x,el)).join('')+(list.length>shown.length?'<button type="button" class="secondary" id="energyMore">Toon meer ('+(list.length-shown.length)+' resterend)</button>':'');
+ const more=$('energyMore');if(more)more.addEventListener('click',()=>{energyShown+=20;renderEnergyResults()});
+ applyEnergyPriceText();
+}
+function chargeNum(id){const e=$(id);if(!e)return 0;const n=parseFloat(String(e.value||'').replace(',','.'));return Number.isFinite(n)?n:0}
+function nlNum(n,d){return Number(n).toLocaleString('nl-NL',{minimumFractionDigits:d,maximumFractionDigits:d})}
+function renderChargeCost(force){
+ let box=$('energyChargeCost');
+ if(!box){box=document.createElement('div');box.id='energyChargeCost';box.className='result';box.style.cssText='margin:10px 0;padding:12px';box.hidden=true;const r=$('energyResults');if(!r)return;r.parentNode.insertBefore(box,r);
+  box.addEventListener('change',e=>{if(e.target&&(e.target.id==='chargeFrom'||e.target.id==='chargeTo')){box.dataset.from=$('chargeFrom').value;box.dataset.to=$('chargeTo').value;renderChargeCost(true)}});}
+ const p=window.energyChargePrice;
+ if(!energyIsElectric||!p||!energyItems.length){box.hidden=true;return}
+ const net=chargeNum('rdwBatteryNet'),gross=chargeNum('battery'),cap=net>0?net:gross,range=chargeNum('range'),cons=chargeNum('rdwEvConsumption');
+ const from=Number(box.dataset.from||20),to=Number(box.dataset.to||80);
+ const sig=[cap,range,cons,p.perKwh,from,to,v('make'),v('model')].join('|');
+ if(!force&&box.dataset.sig===sig&&!box.hidden)return;
+ box.dataset.sig=sig;box.hidden=false;
+ const car=[v('make'),v('model')].filter(Boolean).join(' ')||'jouw auto';
+ const opt=(a,b,sel)=>{let s='';for(let i=a;i<=b;i+=10)s+='<option value="'+i+'"'+(i===sel?' selected':'')+'>'+i+'%</option>';return s};
+ let h='<b>Laadkosten voor '+esc(car)+'</b>';
+ if(!(cap>0)){
+  h+='<div class="hint" style="margin-top:6px">Vul de accucapaciteit in bij het tabblad Voertuig, onder “Batterij en laden”, om de laadkosten uit te rekenen. Het indicatieve tarief is € '+nlNum(p.perKwh,2)+' per kWh.</div>';
+ }else{
+  h+='<div style="margin:6px 0">Accu: '+nlNum(cap,1)+' kWh '+(net>0?'netto':'bruto (netto is lager)')+'</div>';
+  h+='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label for="chargeFrom">Van</label><select id="chargeFrom" style="width:auto">'+opt(0,90,from)+'</select><label for="chargeTo">tot</label><select id="chargeTo" style="width:auto">'+opt(10,100,to)+'</select></div>';
+  if(to<=from)h+='<div class="hint" style="margin-top:6px">Kies een eindpercentage dat hoger is dan het beginpercentage.</div>';
+  else{
+   const inBat=cap*(to-from)/100,grid=inBat*1.10,cost=grid*p.perKwh;
+   h+='<div style="margin-top:8px">Energie in de accu: <b>'+nlNum(inBat,1)+' kWh</b><br>Af te nemen van het net (ca. 10% laadverlies): <b>'+nlNum(grid,1)+' kWh</b></div>';
+   h+='<div style="font-size:22px;font-weight:800;margin:6px 0">≈ € '+nlNum(cost,2)+'</div>';
+   if(range>0)h+='<div>Extra actieradius: ca. '+nlNum(range*(to-from)/100,0)+' km (WLTP; in de praktijk lager)</div>';
+   if(cons>0)h+='<div>Kosten per 100 km: ca. € '+nlNum(cons*p.perKwh,2)+' (bij '+nlNum(cons,1)+' kWh/100 km)</div>';
+  }
+ }
+ h+='<small class="hint" style="display:block;margin-top:6px">Indicatie op basis van € '+nlNum(p.perKwh,2)+' per kWh (laagste aanbieder-mediaan in '+esc(p.city)+', '+esc(p.provider)+'). Het laadverlies is een aanname. Werkelijke tarieven en laadsnelheid verschillen per paal en laadpas.</small>';
+ box.innerHTML=h;
+}
+(function(){
+ const r=$('energyRadius'),s=$('energySort'),m=$('energyMinPower');
+ if(r)r.addEventListener('change',()=>{if(energyPoint)searchEnergyNearby()});
+ const again=()=>{if(energyItems.length){energyShown=20;renderEnergyResults()}};
+ if(s)s.addEventListener('change',again);if(m)m.addEventListener('change',again);
+ setInterval(()=>{const b=$('energyChargeCost');if(b&&!b.hidden)renderChargeCost()},1500);
 })();
