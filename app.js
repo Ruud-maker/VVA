@@ -792,7 +792,7 @@ async function pdokAddress(lat,lon){
 }
 async function getNdwChargingStations(limit=12){
  const lat=energyPoint.lat,lon=energyPoint.lon;
- const bbox=[lon-0.14,lat-0.09,lon+0.14,lat+0.09].join(',');
+ const rKm=Math.min(energyRadiusKm(),15),dLat=rKm/111,dLon=rKm/(111*Math.cos(lat*Math.PI/180)),bbox=[lon-dLon,lat-dLat,lon+dLon,lat+dLat].map(n=>n.toFixed(6)).join(',');
  const url='https://dotnl.ndw.nu/api/rest/geojson/dynamic-road-status/charge-point-data/v1/features?bbox='+encodeURIComponent(bbox);
  const r=await fetch(url);if(!r.ok)throw Error('NDW DOT-NL antwoordde met HTTP '+r.status);
  const data=await r.json();
@@ -810,7 +810,7 @@ async function getNdwChargingStations(limit=12){
   const price=ndwPrice(props);
   const connectors=ndwValue(props,[/connector.*type/i,/plug.*type/i,/standard/i]);
   return {name:String(name),operator:String(operator||''),address:String(address||''),lat:y,lon:x,type:'charging_station',tags:props,power,price,connectors,distance:haversineKm(energyPoint,{lat:y,lon:x})};
- }).filter(x=>x&&x.distance<=10);
+ }).filter(x=>x&&x.distance<=energyRadiusKm());
  // Adressen ontbreken soms in de NDW-bron; vul ze gratis aan via PDOK.
  await Promise.all(items.slice(0,12).map(async item=>{if(!item.address)item.address=await pdokAddress(item.lat,item.lon)}));
  return items.sort((a,b)=>a.distance-b.distance).slice(0,limit);
@@ -860,7 +860,8 @@ async function searchEnergyNearby(){
  const radius=energyRadiusKm();
  $('energyStatus').textContent=(isElectric?'Laadpunten':'Tankstations')+' binnen '+radius+' km worden gezocht…';
  try{
-  const items=isElectric?await getOsmChargingStations():await getOsmFuelStations();
+  energySourceNote='OpenStreetMap';
+  const items=isElectric?await getChargingStations():await getOsmFuelStations();
   if(!items.length)throw new Error('Geen '+(isElectric?'laadpunten':'tankstations')+' gevonden binnen '+radius+' km in OpenStreetMap.');
   energyItems=items;energyIsElectric=isElectric;energyShown=20;energyRadiusUsed=radius;
   renderEnergyResults();
@@ -2637,7 +2638,7 @@ function energyCardHtml(x,isElectric){
   if(x.maxKw>=150)badge='<span class="pw ultra">ultrasnel</span>';else if(x.maxKw>=50)badge='<span class="pw fast">snellader</span>';
  }else detail=[tags.brand||tags.operator,tags.opening_hours].filter(Boolean).join(' · ');
  const distance=Number(x.distance).toFixed(2).replace('.',',')+' km';
- return '<div class="energy-card charging-card"><b>'+esc(x.name||(isElectric?'Openbaar laadpunt':'Tankstation'))+'</b>'+badge+'<div>'+esc(address)+'</div><div>'+esc(detail)+'</div><div><b>'+distance+'</b> · OpenStreetMap</div><div class="energy-links">'+routeHtml(x)+'</div></div>';
+ return '<div class="energy-card charging-card"><b>'+esc(x.name||(isElectric?'Openbaar laadpunt':'Tankstation'))+'</b>'+badge+'<div>'+esc(address)+'</div><div>'+esc(detail)+'</div><div><b>'+distance+'</b> · '+esc(x.source||'OpenStreetMap')+'</div><div class="energy-links">'+routeHtml(x)+'</div></div>';
 }
 function renderEnergyResults(){
  const box=$('energyResults');if(!box)return;
@@ -2646,7 +2647,7 @@ function renderEnergyResults(){
  if(minKw)list=list.filter(x=>{if(x.maxKw==null){hidden++;return false}return x.maxKw>=minKw});
  if(el&&sort==='power')list.sort((a,b)=>(b.maxKw||0)-(a.maxKw||0)||a.distance-b.distance);else list.sort((a,b)=>a.distance-b.distance);
  const label=el?'laadpunten':'tankstations';
- let msg=list.length+' van '+energyItems.length+' '+label+' binnen '+energyRadiusUsed+' km via OpenStreetMap. '+((el&&sort==='power')?'Hoogste vermogen staat bovenaan.':'Dichtstbijzijnde staan bovenaan.');
+ let msg=list.length+' van '+energyItems.length+' '+label+' binnen '+energyRadiusUsed+' km via '+energySourceNote+'. '+((el&&sort==='power')?'Hoogste vermogen staat bovenaan.':'Dichtstbijzijnde staan bovenaan.');
  if(hidden)msg+=' '+hidden+' zonder bekend vermogen '+(hidden===1?'is':'zijn')+' verborgen.';
  $('energyStatus').textContent=msg;
  if(!list.length){box.innerHTML=mapsSearchHtml(el)+'<div class="hint">Geen resultaten met deze filters. Zet het minimale vermogen lager of vergroot de straal.</div>';return}
@@ -2695,3 +2696,41 @@ function renderChargeCost(force){
  if(s)s.addEventListener('change',again);if(m)m.addEventListener('change',again);
  setInterval(()=>{const b=$('energyChargeCost');if(b&&!b.hidden)renderChargeCost()},1500);
 })();
+
+
+/* VVA ndw merge: laadpunten uit OpenStreetMap en NDW DOT-NL samenvoegen */
+let energySourceNote='OpenStreetMap';
+function ndwKw(v){const n=parseFloat(String(v==null?'':v).replace(',','.'));if(!Number.isFinite(n)||n<=0)return null;return n>1000?n/1000:n}
+function withTimeout(p,ms){return Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('time-out')),ms))])}
+async function getNdwChargingStationsMerged(){
+ const raw=await withTimeout(getNdwChargingStations(1000),9000);
+ const out=[];
+ raw.slice().sort((a,b)=>a.distance-b.distance).forEach(x=>{
+  const kw=ndwKw(x.power);
+  const c=out.find(o=>haversineKm({lat:o.lat,lon:o.lon},{lat:x.lat,lon:x.lon})<0.03);
+  if(c){c.points=(c.points||1)+1;if(kw&&(c.maxKw==null||kw>c.maxKw)){c.maxKw=kw}if(!c.address&&x.address)c.address=x.address;if(!c.operator&&x.operator)c.operator=x.operator;return}
+  const generic=!x.name||x.name==='Openbaar laadpunt';
+  out.push({name:generic&&x.operator?x.operator:x.name,operator:x.operator||'',address:x.address||'',lat:x.lat,lon:x.lon,type:'charging_station',tags:{},maxKw:kw,points:1,distance:x.distance,source:'NDW DOT-NL'});
+ });
+ out.forEach(o=>{o.power=o.maxKw!=null?(Number.isInteger(o.maxKw)?o.maxKw:o.maxKw.toFixed(1).replace('.',','))+' kW':''});
+ return out;
+}
+async function getChargingStations(){
+ const [osmR,ndwR]=await Promise.allSettled([getOsmChargingStations(),getNdwChargingStationsMerged()]);
+ if(osmR.status==='rejected'&&ndwR.status==='rejected')throw osmR.reason;
+ const osm=osmR.status==='fulfilled'?osmR.value:[],ndw=ndwR.status==='fulfilled'?ndwR.value:[];
+ const merged=osm.slice();let extra=0;
+ ndw.forEach(x=>{
+  let near=null,nd=Infinity;
+  osm.forEach(o=>{const d=haversineKm({lat:o.lat,lon:o.lon},{lat:x.lat,lon:x.lon});if(d<nd){nd=d;near=o}});
+  if(near&&nd<0.06){
+   if(near.maxKw==null&&x.maxKw!=null){near.maxKw=x.maxKw;near.power=x.power;near.source='OpenStreetMap + NDW'}
+   if(!near.operator&&x.operator)near.operator=x.operator;
+   if(!near.address&&x.address)near.address=x.address;
+  }else{merged.push(x);extra++}
+ });
+ if(osmR.status==='rejected')energySourceNote='NDW DOT-NL (OpenStreetMap niet beschikbaar)';
+ else if(ndwR.status==='fulfilled')energySourceNote='OpenStreetMap en NDW'+(extra?' ('+extra+' extra via NDW)':'');
+ else energySourceNote='OpenStreetMap (NDW niet beschikbaar)';
+ return merged.sort((a,b)=>a.distance-b.distance);
+}
