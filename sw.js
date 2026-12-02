@@ -1,7 +1,7 @@
 /* VVA Check service worker.
    Verhoog VERSION bij elke wijziging aan index.html, app.js, styles.css, consent.js of pwa.js,
    zodat gebruikers de nieuwe versie krijgen. */
-const VERSION = 'v1';
+const VERSION = 'v4';
 const CACHE = 'vva-check-' + VERSION;
 
 // Moet allemaal bestaan, anders mislukt de installatie.
@@ -12,7 +12,7 @@ const CORE = [
   'icons/apple-touch-icon.png', 'icons/favicon-64.png'
 ];
 // Optioneel: wordt meegenomen als het bestaat.
-const OPTIONAL = ['ev-data/open-ev-data.json'];
+const OPTIONAL = ['ev-data/open-ev-data.json', 'site.css', 'bpm-uitleg.html', 'apk-uitleg.html', 'terugroepacties.html', 'ev-batterij-check.html', 'over-ons.html', 'contact.html', 'privacy.html'];
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
@@ -47,11 +47,11 @@ self.addEventListener('fetch', event => {
       try {
         const fresh = await fetch(req);
         const cache = await caches.open(CACHE);
-        cache.put('index.html', fresh.clone());
+        const p = url.pathname; cache.put((p.endsWith('/') || p.endsWith('/index.html')) ? 'index.html' : req, fresh.clone());
         return fresh;
       } catch (e) {
         const cache = await caches.open(CACHE);
-        return (await cache.match('index.html')) || (await cache.match('./')) || Response.error();
+        return (await cache.match(req)) || (await cache.match('index.html')) || (await cache.match('./')) || Response.error();
       }
     })());
     return;

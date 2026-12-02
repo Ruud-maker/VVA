@@ -2479,3 +2479,87 @@ async function recognizeSelectedPlate(){
  });
 })();
 
+
+
+/* VVA layout v2: velden groeperen, samenvatting, korte toelichtingen */
+(function(){
+ 'use strict';
+ var $ = function(id){ return document.getElementById(id); };
+ // 1. Voertuigvelden in uitklapbare groepen
+ try{
+  var make = $('make'), grid = make && make.closest('.vehiclegrid');
+  if(grid){
+   var pairs = [], cur = null;
+   Array.prototype.slice.call(grid.children).forEach(function(el){
+    if(el.tagName === 'LABEL'){ cur = {label: el, nodes: [el]}; pairs.push(cur); }
+    else if(cur){ cur.nodes.push(el); } else { pairs.push({label: null, nodes: [el]}); }
+   });
+   var BASIS = ['make','model','first','km','fuel','color','apk','power','category','body'];
+   var G = [['basis','Basisgegevens',null],['bat','Batterij en laden',/accu|actieradius|laad|EV-|elektrisch|hybride|modelbron/i],['env','Verbruik en milieu',/verbruik|CO|emissie/i],['mass','Gewicht en trekgewicht',/massa|trek|gewicht/i],['dim','Afmetingen',/lengte|breedte|hoogte|wielbasis/i],['reg','Registratie en keuring',/datum|tenaam|import|APK|teller|registr|categorie/i],['other','Overige techniek',null]];
+   var buckets = {}; G.forEach(function(g){ buckets[g[0]] = []; });
+   pairs.forEach(function(p){
+    var id = '', t = '';
+    p.nodes.forEach(function(n){ if(!id && n.id) id = n.id; });
+    if(p.label){ id = id || p.label.getAttribute('for') || ''; t = p.label.textContent; }
+    var k = null;
+    if(BASIS.indexOf(id) >= 0) k = 'basis';
+    else G.forEach(function(g){ if(!k && g[2] && g[2].test(t)) k = g[0]; });
+    buckets[k || 'other'].push(p);
+   });
+   var wrap = document.createElement('div');
+   G.forEach(function(g, i){
+    var b = buckets[g[0]]; if(!b.length) return;
+    var d = document.createElement('details'); d.className = 'vgroup'; if(g[0] === 'basis') d.open = true;
+    var s = document.createElement('summary'); s.textContent = g[1] + ' (' + b.length + ')'; d.appendChild(s);
+    var gg = document.createElement('div'); gg.className = 'vehiclegrid';
+    b.forEach(function(p){ p.nodes.forEach(function(n){ gg.appendChild(n); }); });
+    d.appendChild(gg); wrap.appendChild(d);
+   });
+   grid.parentNode.replaceChild(wrap, grid);
+  }
+ }catch(e){ console.debug('[VVA]', e); }
+
+ // 2. Samenvattingskaart bovenaan het resultaat
+ var sum = null, last = '';
+ function val(id){ var e = $(id); return e ? (e.value || '').trim() : ''; }
+ function fmt(d){ var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d); return m ? m[3] + '-' + m[2] + '-' + m[1] : d; }
+ function jump(txt){ var h = Array.prototype.find.call(document.querySelectorAll('.cardhead'), function(x){ return x.textContent.indexOf(txt) >= 0; }); if(h) h.scrollIntoView({behavior:'smooth', block:'start'}); }
+ function build(){
+  var cols = $('make') && $('make').closest('.columns'); if(!cols || sum) return;
+  sum = document.createElement('section'); sum.className = 'vsum'; sum.hidden = true; sum.setAttribute('aria-live', 'polite');
+  cols.parentNode.insertBefore(sum, cols);
+ }
+ function update(){
+  build(); if(!sum) return;
+  var mk = val('make'), md = val('model'), sig = mk + '|' + md + '|' + val('first');
+  if(!mk && !md){ sum.hidden = true; last = ''; return; }
+  var chips = [], apk = val('apk'), today = new Date().toISOString().slice(0, 10);
+  if(val('first')) chips.push('<span>Eerste toelating ' + fmt(val('first')) + '</span>');
+  if(val('fuel')) chips.push('<span>' + val('fuel') + '</span>');
+  if(val('power')) chips.push('<span>' + val('power') + ' kW</span>');
+  if(val('km')) chips.push('<span>' + val('km') + ' km</span>');
+  if(apk) chips.push('<span class="' + (apk >= today ? 'ok' : 'bad') + '">APK ' + (apk >= today ? 'geldig tot ' : 'verlopen op ') + fmt(apk) + '</span>');
+  var esc = function(s){ return s.replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); };
+  sum.innerHTML = '<div class="t">🚘 ' + esc((mk + ' ' + md).trim()) + '</div><div class="c">' + chips.join('') + '</div>' +
+   '<div class="a"><button type="button" class="secondary" data-j="Terugroepacties">⚠️ Terugroepacties</button><button type="button" class="secondary" data-j="Vergelijkbare">📊 Occasions</button><button type="button" class="secondary" data-j="Voertuiggegevens">📋 Alle gegevens</button></div>';
+  sum.hidden = false;
+  if(sig !== last){
+   var typing = document.activeElement && /^(make|model)$/.test(document.activeElement.id);
+   if(!last && !typing && !window.VVA_DEMO) sum.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'start'});
+   last = sig;
+  }
+ }
+ document.addEventListener('click', function(e){ var j = e.target && e.target.getAttribute && e.target.getAttribute('data-j'); if(j) jump(j); });
+ setInterval(update, 500); update();
+
+ // 3. Lange statische toelichtingen inklappen
+ try{
+  Array.prototype.slice.call(document.querySelectorAll('.hint')).forEach(function(el){
+   if(el.id || el.closest('details, footer, nav, .privacy')) return;
+   if((el.textContent || '').length < 220) return;
+   var d = document.createElement('details'); d.className = 'more';
+   var s = document.createElement('summary'); s.textContent = 'Meer uitleg';
+   el.parentNode.replaceChild(d, el); d.appendChild(s); d.appendChild(el);
+  });
+ }catch(e){ console.debug('[VVA]', e); }
+})();
