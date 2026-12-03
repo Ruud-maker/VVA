@@ -799,6 +799,7 @@ async function getNdwChargingStations(limit=12){
  }
  const data=await r.json();
  const features=(data.features||[]);
+ window.ndwDebugSample=JSON.stringify((features[0]||{}).properties||{}).slice(0,1800);
  const items=features.map(feature=>{
   const props=feature.properties||{},coords=feature.geometry?.coordinates||[];
   const x=Number(ndwValue(props,[/^longitude$/i,/^lon$/i,/longitude/i])||coords[0]);
@@ -2638,7 +2639,7 @@ function energyCardHtml(x,isElectric){
  const addrKnown=!!address;if(!address)address='Adres wordt opgezocht…';
  let detail,badge='';
  if(isElectric){
-  const parts=[x.maxKw!=null?'max. '+x.power:'vermogen niet vermeld',osmConnectorLabel(tags),x.points?x.points+(x.points===1?' laadpunt':' laadpunten'):'',x.operator].filter(Boolean);
+  const parts=[x.maxKw!=null?'max. '+x.power:'vermogen niet vermeld',(x.connLabel||osmConnectorLabel(tags)),x.points?x.points+(x.points===1?' laadpunt':' laadpunten'):'',x.operator].filter(Boolean);
   detail=parts.join(' · ');
   if(x.maxKw>=150)badge='<span class="pw ultra">ultrasnel</span>';else if(x.maxKw>=50)badge='<span class="pw fast">snellader</span>';
  }else detail=[tags.brand||tags.operator,tags.opening_hours].filter(Boolean).join(' · ');
@@ -2659,6 +2660,7 @@ function renderEnergyResults(){
  const shown=list.slice(0,energyShown);
  box.innerHTML=mapsSearchHtml(el)+shown.map(x=>energyCardHtml(x,el)).join('')+(list.length>shown.length?'<button type="button" class="secondary" id="energyMore">Toon meer ('+(list.length-shown.length)+' resterend)</button>':'');
  const more=$('energyMore');if(more)more.addEventListener('click',()=>{energyShown+=20;renderEnergyResults()});
+ if(/[?&]debug=1/.test(location.search)&&window.ndwDebugSample)box.insertAdjacentHTML('afterbegin','<details class="more" open><summary>Technische info (NDW)</summary><pre style="white-space:pre-wrap;font-size:11px">'+esc(window.ndwDebugSample)+'</pre></details>');
  fillEnergyAddresses();
 }
 function chargeNum(id){const e=$(id);if(!e)return 0;const n=parseFloat(String(e.value||'').replace(',','.'));return Number.isFinite(n)?n:0}
@@ -2711,11 +2713,11 @@ async function getNdwChargingStationsMerged(){
  const raw=await withTimeout(getNdwChargingStations(1000),9000);
  const out=[];
  raw.slice().sort((a,b)=>a.distance-b.distance).forEach(x=>{
-  const kw=ndwKw(x.power);
+  const kw=ndwKw(x.power)??ndwDeepKw(x.tags);
   const c=out.find(o=>haversineKm({lat:o.lat,lon:o.lon},{lat:x.lat,lon:x.lon})<0.03);
   if(c){c.points=(c.points||1)+1;if(kw&&(c.maxKw==null||kw>c.maxKw)){c.maxKw=kw}if(!c.address&&x.address)c.address=x.address;if(!c.operator&&x.operator)c.operator=x.operator;return}
   const generic=!x.name||x.name==='Openbaar laadpunt';
-  out.push({name:generic&&x.operator?x.operator:x.name,operator:x.operator||'',address:x.address||'',lat:x.lat,lon:x.lon,type:'charging_station',tags:{},maxKw:kw,points:1,distance:x.distance,source:'NDW DOT-NL'});
+  out.push({name:generic&&x.operator?x.operator:x.name,operator:x.operator||'',address:x.address||'',lat:x.lat,lon:x.lon,type:'charging_station',tags:{},connLabel:ndwConnectorLabel(x.tags),maxKw:kw,points:1,distance:x.distance,source:'NDW DOT-NL'});
  });
  out.forEach(o=>{o.power=o.maxKw!=null?(Number.isInteger(o.maxKw)?o.maxKw:o.maxKw.toFixed(1).replace('.',','))+' kW':''});
  return out;
@@ -2755,4 +2757,33 @@ async function fillEnergyAddresses(){
   }
  }
  await Promise.all([run(),run(),run(),run()]);
+}
+
+
+/* VVA ndw deep v1: vermogen en stekkertype ook uit geneste NDW-gegevens halen */
+function ndwDeepKw(props){
+ let best=null;
+ (function walk(v,k){
+  if(v==null)return;
+  if(Array.isArray(v)){v.forEach(x=>walk(x,k));return}
+  if(typeof v==='object'){Object.keys(v).forEach(kk=>walk(v[kk],kk));return}
+  if(/type|phase|voltage|amperage|current/i.test(k))return;
+  if(!/(max.*power|^power$|power.*(kw|watt)|vermogen|^output$|capacity.*kw)/i.test(k))return;
+  const n=ndwKw(v);if(n!=null&&(best==null||n>best))best=n;
+ })(props,'');
+ return best;
+}
+function ndwConnectorLabel(props){
+ const found=[];
+ (function walk(v,k){
+  if(v==null)return;
+  if(Array.isArray(v)){v.forEach(x=>walk(x,k));return}
+  if(typeof v==='object'){Object.keys(v).forEach(kk=>walk(v[kk],kk));return}
+  if(!/standard|connector.*(type|format)|plug|socket/i.test(k)||typeof v!=='string')return;
+  const s=v.toUpperCase();let l='';
+  if(/COMBO|CCS/.test(s))l='CCS';else if(/CHADEMO/.test(s))l='CHAdeMO';else if(/TESLA/.test(s))l='Tesla';
+  else if(/T2|TYPE.?2/.test(s))l='Type 2';else if(/T1|TYPE.?1/.test(s))l='Type 1';else if(/DOMESTIC|SCHUKO/.test(s))l='Stopcontact';
+  if(l&&found.indexOf(l)<0)found.push(l);
+ })(props,'');
+ return found.join(', ');
 }
