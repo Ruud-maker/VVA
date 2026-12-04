@@ -2664,7 +2664,7 @@ function renderEnergyResults(){
  const shown=list.slice(0,energyShown);
  box.innerHTML=mapsSearchHtml(el)+shown.map(x=>energyCardHtml(x,el)).join('')+(list.length>shown.length?'<button type="button" class="secondary" id="energyMore">Toon meer ('+(list.length-shown.length)+' resterend)</button>':'');
  const more=$('energyMore');if(more)more.addEventListener('click',()=>{energyShown+=20;renderEnergyResults()});
- if(/[?&]debug=1/.test(location.search)&&window.ndwDebugSample)box.insertAdjacentHTML('afterbegin','<details class="more" open><summary>Technische info (NDW)</summary><pre style="white-space:pre-wrap;font-size:11px">'+esc(window.ndwDebugSample)+'</pre>'+(window.ndwGroupDebug?'<pre style="white-space:pre-wrap;font-size:11px">'+esc(JSON.stringify(window.ndwGroupDebug))+'</pre>':'')+'</details>');
+ if(/[?&]debug=1/.test(location.search)&&window.ndwDebugSample)box.insertAdjacentHTML('afterbegin','<details class="more" open><summary>Technische info (NDW)</summary><pre style="white-space:pre-wrap;word-break:break-all;font-size:11px">'+esc(window.ndwDebugSample)+'</pre>'+(window.ndwGroupDebug?'<pre style="white-space:pre-wrap;word-break:break-all;font-size:11px">'+esc(JSON.stringify(window.ndwGroupDebug))+'</pre>':'')+'</details>');
  fillEnergyAddresses();
 }
 function chargeNum(id){const e=$(id);if(!e)return 0;const n=parseFloat(String(e.value||'').replace(',','.'));return Number.isFinite(n)?n:0}
@@ -2822,12 +2822,12 @@ function energyTime(iso){const d=new Date(iso);return isNaN(d)?'':d.toLocaleTime
 
 
 /* VVA ndw group v1: palen van dezelfde exploitant binnen 100 m samenvoegen tot een locatie (zoals Google Maps) */
-const NDW_GROUP_M=100;
+function ndwGroupMeters(){const e=document.getElementById('energyGroup'),n=e?Number(e.value):250;return Number.isFinite(n)?n:250}
 function ndwGroupLocations(list){
- const groups=[];
+ const groups=[],lim=ndwGroupMeters();
  list.slice().sort((a,b)=>a.distance-b.distance).forEach(o=>{
   const op=String(o.operator||'').trim().toLowerCase();
-  const g=op?groups.find(x=>x.opKey===op&&haversineKm({lat:x.lat,lon:x.lon},{lat:o.lat,lon:o.lon})*1000<=NDW_GROUP_M):null;
+  const g=(op&&lim>0)?groups.find(x=>x.opKey===op&&haversineKm({lat:x.lat,lon:x.lon},{lat:o.lat,lon:o.lon})*1000<=lim):null;
   if(!g){o.opKey=op;o.members=[o];groups.push(o);return}
   g.members.push(o);
  });
@@ -2847,6 +2847,13 @@ function ndwGroupLocations(list){
   if(upd)g.updated=upd;
  });
  const sorted=groups.sort((a,b)=>a.distance-b.distance);
- window.ndwGroupDebug=sorted.slice(0,6).map(g=>({naam:g.name,palen:g.points,adressen:g.members.map(x=>(x.address||'?')+' ('+Math.round(haversineKm({lat:g.lat,lon:g.lon},{lat:x.lat,lon:x.lon})*1000)+' m)')}));
+ window.ndwGroupDebug=sorted.slice(0,8).map(g=>({naam:g.name,palen:g.points,afstand_tot_eerste_m:Math.round(haversineKm({lat:sorted[0].lat,lon:sorted[0].lon},{lat:g.lat,lon:g.lon})*1000),adressen:g.members.map(x=>(x.address||'?')+' ('+Math.round(haversineKm({lat:g.lat,lon:g.lon},{lat:x.lat,lon:x.lon})*1000)+' m)')}));
  return sorted;
 }
+
+
+/* VVA ndw group v2: samenvoegafstand instelbaar */
+(function(){
+ const g=document.getElementById('energyGroup');
+ if(g)g.addEventListener('change',()=>{if(energyPoint)searchEnergyNearby()});
+})();
