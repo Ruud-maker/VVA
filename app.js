@@ -2806,7 +2806,10 @@ function ndwAvail(props){
   av.forEach(a=>{
    if(!a||typeof a!=='object')return;
    const f=Number(a.available);if(a.available!=null&&Number.isFinite(f)){free+=f;any=true}
-   let n=0;Object.keys(a).forEach(k=>{if(Array.isArray(a[k])&&a[k].length&&a[k].every(s=>typeof s==='string'))n=Math.max(n,a[k].length)});
+   /* VVA ndw total v1: het veld total is het aantal palen; tariff_ids telt tarieven en mag niet meetellen */
+   const t=Number(a.total);let n=0;
+   if(a.total!=null&&Number.isFinite(t)&&t>0)n=t;
+   else Object.keys(a).forEach(k=>{if(/(evse|uid)/i.test(k)&&!/tariff/i.test(k)&&Array.isArray(a[k])&&a[k].length&&a[k].every(s=>typeof s==='string'))n=Math.max(n,a[k].length)});
    total+=n;
   });
   if(any&&total>0){out.total=total;out.free=Math.min(free,total)}
@@ -2822,7 +2825,7 @@ function energyTime(iso){const d=new Date(iso);return isNaN(d)?'':d.toLocaleTime
 
 
 /* VVA ndw group v1: palen van dezelfde exploitant binnen 100 m samenvoegen tot een locatie (zoals Google Maps) */
-function ndwGroupMeters(){const e=document.getElementById('energyGroup'),n=e?Number(e.value):250;return Number.isFinite(n)?n:250}
+function ndwGroupMeters(){const e=document.getElementById('energyGroup'),n=e?Number(e.value):100;return Number.isFinite(n)?n:100}
 function ndwGroupLocations(list){
  const groups=[],lim=ndwGroupMeters();
  list.slice().sort((a,b)=>a.distance-b.distance).forEach(o=>{
