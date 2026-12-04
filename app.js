@@ -2639,13 +2639,14 @@ function energyCardHtml(x,isElectric){
  const addrKnown=!!address;if(!address)address='Adres wordt opgezocht…';
  let detail,badge='';
  if(isElectric){
-  const parts=[x.maxKw!=null?'max. '+x.power:'vermogen niet vermeld',(x.connLabel||osmConnectorLabel(tags)),x.points?x.points+(x.points===1?' laadpunt':' laadpunten'):'',x.operator,(x.total>0&&x.updated?'live '+energyTime(x.updated):'')].filter(Boolean);
+  const parts=[x.maxKw!=null?'max. '+x.power:'vermogen niet vermeld',(x.connLabel||osmConnectorLabel(tags)),x.points?x.points+(x.points===1?' laadpunt':' laadpunten')+((x.members&&x.members.length>1)?' op '+x.members.length+' plekken':''):'',x.operator,(x.total>0&&x.updated?'live '+energyTime(x.updated):'')].filter(Boolean);
   detail=parts.join(' · ');
   if(x.maxKw>=150)badge='<span class="pw ultra">ultrasnel</span>';else if(x.maxKw>=50)badge='<span class="pw fast">snellader</span>';
   if(x.total>0&&x.free!=null)badge+='<span class="pw '+(x.free>0?'fast':'bad')+'">'+x.free+'/'+x.total+' vrij</span>';
  }else detail=[tags.brand||tags.operator,tags.opening_hours].filter(Boolean).join(' · ');
  const distance=Number(x.distance).toFixed(2).replace('.',',')+' km';
- return '<div class="energy-card charging-card"><b>'+esc(x.name||(isElectric?'Openbaar laadpunt':'Tankstation'))+'</b>'+badge+'<div class="addr"'+(addrKnown?'':' data-k="'+key+'"')+'>'+esc(address)+'</div><div>'+esc(detail)+'</div><div><b>'+distance+'</b> · '+esc(x.source||'OpenStreetMap')+'</div><div class="energy-links">'+routeHtml(x)+'</div></div>';
+ const mem=(x.members&&x.members.length>1)?'<details class="more"><summary>Adressen en beschikbaarheid</summary>'+x.members.map(m=>'<div>'+esc(m.address||'Adres onbekend')+(m.total>0&&m.free!=null?' · '+m.free+'/'+m.total+' vrij':'')+(m.maxKw!=null?' · '+m.power:'')+'</div>').join('')+'</details>':'';
+ return '<div class="energy-card charging-card"><b>'+esc(x.name||(isElectric?'Openbaar laadpunt':'Tankstation'))+'</b>'+badge+'<div class="addr"'+(addrKnown?'':' data-k="'+key+'"')+'>'+esc(address)+'</div><div>'+esc(detail)+'</div><div><b>'+distance+'</b> · '+esc(x.source||'OpenStreetMap')+'</div>'+mem+'<div class="energy-links">'+routeHtml(x)+'</div></div>';
 }
 function renderEnergyResults(){
  const box=$('energyResults');if(!box)return;
@@ -2663,7 +2664,7 @@ function renderEnergyResults(){
  const shown=list.slice(0,energyShown);
  box.innerHTML=mapsSearchHtml(el)+shown.map(x=>energyCardHtml(x,el)).join('')+(list.length>shown.length?'<button type="button" class="secondary" id="energyMore">Toon meer ('+(list.length-shown.length)+' resterend)</button>':'');
  const more=$('energyMore');if(more)more.addEventListener('click',()=>{energyShown+=20;renderEnergyResults()});
- if(/[?&]debug=1/.test(location.search)&&window.ndwDebugSample)box.insertAdjacentHTML('afterbegin','<details class="more" open><summary>Technische info (NDW)</summary><pre style="white-space:pre-wrap;font-size:11px">'+esc(window.ndwDebugSample)+'</pre></details>');
+ if(/[?&]debug=1/.test(location.search)&&window.ndwDebugSample)box.insertAdjacentHTML('afterbegin','<details class="more" open><summary>Technische info (NDW)</summary><pre style="white-space:pre-wrap;font-size:11px">'+esc(window.ndwDebugSample)+'</pre>'+(window.ndwGroupDebug?'<pre style="white-space:pre-wrap;font-size:11px">'+esc(JSON.stringify(window.ndwGroupDebug))+'</pre>':'')+'</details>');
  fillEnergyAddresses();
 }
 function chargeNum(id){const e=$(id);if(!e)return 0;const n=parseFloat(String(e.value||'').replace(',','.'));return Number.isFinite(n)?n:0}
@@ -2717,13 +2718,14 @@ async function getNdwChargingStationsMerged(){
  const out=[];
  raw.slice().sort((a,b)=>a.distance-b.distance).forEach(x=>{
   const kw=ndwKw(x.power)??ndwDeepKw(x.tags),av=ndwAvail(x.tags);
-  const c=out.find(o=>haversineKm({lat:o.lat,lon:o.lon},{lat:x.lat,lon:x.lon})<0.03);
-  if(c){c.points=(c.points||1)+1;if(av.total!=null){c.free=(c.free||0)+av.free;c.total=(c.total||0)+av.total;c.points=c.total}if(av.updated&&(!c.updated||av.updated>c.updated))c.updated=av.updated;if(kw&&(c.maxKw==null||kw>c.maxKw)){c.maxKw=kw}if(!c.address&&x.address)c.address=x.address;if(!c.operator&&x.operator)c.operator=x.operator;return}
+  const xo=String(x.operator||'').trim().toLowerCase();
+  const c=out.find(o=>String(o.operator||'').trim().toLowerCase()===xo&&haversineKm({lat:o.lat,lon:o.lon},{lat:x.lat,lon:x.lon})<0.03);
+  if(c){c.points=(c.points||1)+1;if(av.total!=null){c.free=(c.free||0)+av.free;c.total=(c.total||0)+av.total;c.points=c.total}if(av.updated&&(!c.updated||av.updated>c.updated))c.updated=av.updated;if(kw&&(c.maxKw==null||kw>c.maxKw)){c.maxKw=kw}if(!c.address&&x.address)c.address=x.address;else if(x.address&&c.address&&c.address.indexOf(x.address)<0&&c.address.split(' / ').length<3)c.address+=' / '+x.address;if(!c.operator&&x.operator)c.operator=x.operator;return}
   const generic=!x.name||x.name==='Openbaar laadpunt';
   out.push({name:generic&&x.operator?x.operator:x.name,operator:x.operator||'',address:x.address||'',lat:x.lat,lon:x.lon,type:'charging_station',tags:{},connLabel:ndwConnectorLabel(x.tags),maxKw:kw,points:av.total||1,free:av.free,total:av.total,updated:av.updated,distance:x.distance,source:'NDW DOT-NL'});
  });
  out.forEach(o=>{o.power=o.maxKw!=null?String(o.maxKw>=10?Math.round(o.maxKw):+o.maxKw.toFixed(1)).replace('.',',')+' kW':''});
- return out;
+ return ndwGroupLocations(out);
 }
 async function getChargingStations(){
  const [osmR,ndwR]=await Promise.allSettled([getOsmChargingStations(),getNdwChargingStationsMerged()]);
@@ -2817,3 +2819,34 @@ function energyTime(iso){const d=new Date(iso);return isNaN(d)?'':d.toLocaleTime
  const f=document.getElementById('energyFree');
  if(f)f.addEventListener('change',()=>{if(energyItems.length){energyShown=20;renderEnergyResults()}});
 })();
+
+
+/* VVA ndw group v1: palen van dezelfde exploitant binnen 100 m samenvoegen tot een locatie (zoals Google Maps) */
+const NDW_GROUP_M=100;
+function ndwGroupLocations(list){
+ const groups=[];
+ list.slice().sort((a,b)=>a.distance-b.distance).forEach(o=>{
+  const op=String(o.operator||'').trim().toLowerCase();
+  const g=op?groups.find(x=>x.opKey===op&&haversineKm({lat:x.lat,lon:x.lon},{lat:o.lat,lon:o.lon})*1000<=NDW_GROUP_M):null;
+  if(!g){o.opKey=op;o.members=[o];groups.push(o);return}
+  g.members.push(o);
+ });
+ groups.forEach(g=>{
+  if(g.members.length<2)return;
+  const m=g.members;
+  const points=m.reduce((n,x)=>n+(x.points||1),0);
+  const withAv=m.filter(x=>x.total!=null&&x.free!=null);
+  const total=withAv.reduce((n,x)=>n+x.total,0),free=withAv.reduce((n,x)=>n+x.free,0);
+  const top=m.filter(x=>x.maxKw!=null).sort((a,b)=>b.maxKw-a.maxKw)[0];
+  const conns=[];m.forEach(x=>String(x.connLabel||'').split(', ').forEach(c=>{if(c&&conns.indexOf(c)<0)conns.push(c)}));
+  const upd=m.map(x=>x.updated||'').sort().pop();
+  g.points=points;
+  if(withAv.length){g.total=total;g.free=free}
+  if(top){g.maxKw=top.maxKw;g.power=top.power}
+  g.connLabel=conns.join(', ');
+  if(upd)g.updated=upd;
+ });
+ const sorted=groups.sort((a,b)=>a.distance-b.distance);
+ window.ndwGroupDebug=sorted.slice(0,6).map(g=>({naam:g.name,palen:g.points,adressen:g.members.map(x=>(x.address||'?')+' ('+Math.round(haversineKm({lat:g.lat,lon:g.lon},{lat:x.lat,lon:x.lon})*1000)+' m)')}));
+ return sorted;
+}
