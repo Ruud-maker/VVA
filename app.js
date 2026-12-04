@@ -806,7 +806,7 @@ async function getNdwChargingStations(limit=12){
   const y=Number(ndwValue(props,[/^latitude$/i,/^lat$/i,/latitude/i])||coords[1]);
   if(!Number.isFinite(x)||!Number.isFinite(y))return null;
   const name=ndwValue(props,[/^name$/i,/evse.*name/i,/location.*name/i,/operator.*name/i])||'Openbaar laadpunt';
-  const operator=ndwValue(props,[/^operator$/i,/^provider$/i,/^cpo$/i,/party.*name/i]);
+  const operator=ndwValue(props,[/^operator$/i,/^operator_name$/i,/^provider$/i,/^cpo$/i,/party.*name/i,/^owner_name$/i]);
   const address=ndwValue(props,[/^address$/i,/formatted.*address/i,/^street_address$/i,/^weergavenaam$/i])||
     [ndwValue(props,[/^street$/i,/street_name/i]),ndwValue(props,[/^house_number$/i,/housenumber/i]),ndwValue(props,[/^postal_code$/i,/postcode/i]),ndwValue(props,[/^city$/i,/^town$/i,/municipality/i])].filter(Boolean).join(', ');
   const power=ndwValue(props,[/max.*electric.*power/i,/max.*power/i,/power.*kw/i,/^power$/i]);
@@ -2639,9 +2639,10 @@ function energyCardHtml(x,isElectric){
  const addrKnown=!!address;if(!address)address='Adres wordt opgezocht…';
  let detail,badge='';
  if(isElectric){
-  const parts=[x.maxKw!=null?'max. '+x.power:'vermogen niet vermeld',(x.connLabel||osmConnectorLabel(tags)),x.points?x.points+(x.points===1?' laadpunt':' laadpunten'):'',x.operator].filter(Boolean);
+  const parts=[x.maxKw!=null?'max. '+x.power:'vermogen niet vermeld',(x.connLabel||osmConnectorLabel(tags)),x.points?x.points+(x.points===1?' laadpunt':' laadpunten'):'',x.operator,(x.total>0&&x.updated?'live '+energyTime(x.updated):'')].filter(Boolean);
   detail=parts.join(' · ');
   if(x.maxKw>=150)badge='<span class="pw ultra">ultrasnel</span>';else if(x.maxKw>=50)badge='<span class="pw fast">snellader</span>';
+  if(x.total>0&&x.free!=null)badge+='<span class="pw '+(x.free>0?'fast':'bad')+'">'+x.free+'/'+x.total+' vrij</span>';
  }else detail=[tags.brand||tags.operator,tags.opening_hours].filter(Boolean).join(' · ');
  const distance=Number(x.distance).toFixed(2).replace('.',',')+' km';
  return '<div class="energy-card charging-card"><b>'+esc(x.name||(isElectric?'Openbaar laadpunt':'Tankstation'))+'</b>'+badge+'<div class="addr"'+(addrKnown?'':' data-k="'+key+'"')+'>'+esc(address)+'</div><div>'+esc(detail)+'</div><div><b>'+distance+'</b> · '+esc(x.source||'OpenStreetMap')+'</div><div class="energy-links">'+routeHtml(x)+'</div></div>';
@@ -2649,12 +2650,14 @@ function energyCardHtml(x,isElectric){
 function renderEnergyResults(){
  const box=$('energyResults');if(!box)return;
  const el=energyIsElectric,minKw=el?Number(($('energyMinPower')||{}).value)||0:0,sort=($('energySort')||{}).value||'distance';
- let list=energyItems.slice(),hidden=0;
+ let list=energyItems.slice(),hidden=0,hiddenAv=0;
  if(minKw)list=list.filter(x=>{if(x.maxKw==null){hidden++;return false}return x.maxKw>=minKw});
+ if(el&&(($('energyFree')||{}).value==='free'))list=list.filter(x=>{if(x.total==null){hiddenAv++;return false}return x.free>0});
  if(el&&sort==='power')list.sort((a,b)=>(b.maxKw||0)-(a.maxKw||0)||a.distance-b.distance);else list.sort((a,b)=>a.distance-b.distance);
  const label=el?'laadpunten':'tankstations';
  let msg=list.length+' van '+energyItems.length+' '+label+' binnen '+energyRadiusUsed+' km via '+energySourceNote+'. '+((el&&sort==='power')?'Hoogste vermogen staat bovenaan.':'Dichtstbijzijnde staan bovenaan.');
  if(hidden)msg+=' '+hidden+' zonder bekend vermogen '+(hidden===1?'is':'zijn')+' verborgen.';
+ if(hiddenAv)msg+=' '+hiddenAv+' zonder live beschikbaarheid '+(hiddenAv===1?'is':'zijn')+' verborgen.';
  $('energyStatus').textContent=msg;
  if(!list.length){box.innerHTML=mapsSearchHtml(el)+'<div class="hint">Geen resultaten met deze filters. Zet het minimale vermogen lager of vergroot de straal.</div>';return}
  const shown=list.slice(0,energyShown);
@@ -2713,13 +2716,13 @@ async function getNdwChargingStationsMerged(){
  const raw=await withTimeout(getNdwChargingStations(1000),9000);
  const out=[];
  raw.slice().sort((a,b)=>a.distance-b.distance).forEach(x=>{
-  const kw=ndwKw(x.power)??ndwDeepKw(x.tags);
+  const kw=ndwKw(x.power)??ndwDeepKw(x.tags),av=ndwAvail(x.tags);
   const c=out.find(o=>haversineKm({lat:o.lat,lon:o.lon},{lat:x.lat,lon:x.lon})<0.03);
-  if(c){c.points=(c.points||1)+1;if(kw&&(c.maxKw==null||kw>c.maxKw)){c.maxKw=kw}if(!c.address&&x.address)c.address=x.address;if(!c.operator&&x.operator)c.operator=x.operator;return}
+  if(c){c.points=(c.points||1)+1;if(av.total!=null){c.free=(c.free||0)+av.free;c.total=(c.total||0)+av.total;c.points=c.total}if(av.updated&&(!c.updated||av.updated>c.updated))c.updated=av.updated;if(kw&&(c.maxKw==null||kw>c.maxKw)){c.maxKw=kw}if(!c.address&&x.address)c.address=x.address;if(!c.operator&&x.operator)c.operator=x.operator;return}
   const generic=!x.name||x.name==='Openbaar laadpunt';
-  out.push({name:generic&&x.operator?x.operator:x.name,operator:x.operator||'',address:x.address||'',lat:x.lat,lon:x.lon,type:'charging_station',tags:{},connLabel:ndwConnectorLabel(x.tags),maxKw:kw,points:1,distance:x.distance,source:'NDW DOT-NL'});
+  out.push({name:generic&&x.operator?x.operator:x.name,operator:x.operator||'',address:x.address||'',lat:x.lat,lon:x.lon,type:'charging_station',tags:{},connLabel:ndwConnectorLabel(x.tags),maxKw:kw,points:av.total||1,free:av.free,total:av.total,updated:av.updated,distance:x.distance,source:'NDW DOT-NL'});
  });
- out.forEach(o=>{o.power=o.maxKw!=null?(Number.isInteger(o.maxKw)?o.maxKw:o.maxKw.toFixed(1).replace('.',','))+' kW':''});
+ out.forEach(o=>{o.power=o.maxKw!=null?String(o.maxKw>=10?Math.round(o.maxKw):+o.maxKw.toFixed(1)).replace('.',',')+' kW':''});
  return out;
 }
 async function getChargingStations(){
@@ -2732,7 +2735,9 @@ async function getChargingStations(){
   osm.forEach(o=>{const d=haversineKm({lat:o.lat,lon:o.lon},{lat:x.lat,lon:x.lon});if(d<nd){nd=d;near=o}});
   if(near&&nd<0.06){
    if(near.maxKw==null&&x.maxKw!=null){near.maxKw=x.maxKw;near.power=x.power;near.source='OpenStreetMap + NDW'}
+   if(x.total!=null){near.free=x.free;near.total=x.total;near.updated=x.updated;near.source='OpenStreetMap + NDW'}
    if(!near.operator&&x.operator)near.operator=x.operator;
+   if(!near.connLabel&&x.connLabel&&!osmConnectorLabel(near.tags))near.connLabel=x.connLabel;
    if(!near.address&&x.address)near.address=x.address;
   }else{merged.push(x);extra++}
  });
@@ -2762,13 +2767,14 @@ async function fillEnergyAddresses(){
 
 /* VVA ndw deep v1: vermogen en stekkertype ook uit geneste NDW-gegevens halen */
 function ndwDeepKw(props){
+ /* VVA ndw deep v2: zoekt op het hele pad van de sleutel (bijv. power.max of nominal_power_kw) */
  let best=null;
- (function walk(v,k){
+ (function walk(v,path){
   if(v==null)return;
-  if(Array.isArray(v)){v.forEach(x=>walk(x,k));return}
-  if(typeof v==='object'){Object.keys(v).forEach(kk=>walk(v[kk],kk));return}
-  if(/type|phase|voltage|amperage|current/i.test(k))return;
-  if(!/(max.*power|^power$|power.*(kw|watt)|vermogen|^output$|capacity.*kw)/i.test(k))return;
+  if(Array.isArray(v)){v.forEach(x=>walk(x,path));return}
+  if(typeof v==='object'){Object.keys(v).forEach(kk=>walk(v[kk],path+'.'+kk));return}
+  if(/type|phase|voltage|amperage|current|status|(^|[._-])min($|[._-])|(^|[._-])id$/i.test(path))return;
+  if(!/(power|vermogen|watt|(^|[._-])kw($|[._-])|kw$)/i.test(path))return;
   const n=ndwKw(v);if(n!=null&&(best==null||n>best))best=n;
  })(props,'');
  return best;
@@ -2787,3 +2793,27 @@ function ndwConnectorLabel(props){
  })(props,'');
  return found.join(', ');
 }
+
+
+/* VVA ndw avail v1: live beschikbaarheid uit NDW (availabilities) */
+function ndwAvail(props){
+ const out={free:null,total:null,updated:''};
+ try{
+  const av=props&&props.availabilities;if(!Array.isArray(av)||!av.length)return out;
+  let free=0,total=0,any=false;
+  av.forEach(a=>{
+   if(!a||typeof a!=='object')return;
+   const f=Number(a.available);if(a.available!=null&&Number.isFinite(f)){free+=f;any=true}
+   let n=0;Object.keys(a).forEach(k=>{if(Array.isArray(a[k])&&a[k].length&&a[k].every(s=>typeof s==='string'))n=Math.max(n,a[k].length)});
+   total+=n;
+  });
+  if(any&&total>0){out.total=total;out.free=Math.min(free,total)}
+  out.updated=String(props.last_updated||'');
+ }catch(e){console.debug('[VVA]',e)}
+ return out;
+}
+function energyTime(iso){const d=new Date(iso);return isNaN(d)?'':d.toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'})}
+(function(){
+ const f=document.getElementById('energyFree');
+ if(f)f.addEventListener('change',()=>{if(energyItems.length){energyShown=20;renderEnergyResults()}});
+})();

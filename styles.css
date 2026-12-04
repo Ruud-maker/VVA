@@ -141,3 +141,4 @@ textarea{min-height:75px}
 .pw{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:700;background:#eaf3ff;border:1px solid #b8d1ef;color:#0452a5}
 .pw.fast{background:#c8f2c5;border-color:#8fd08a;color:#14532d}.pw.ultra{background:#ffe9a8;border-color:#e0c060;color:#5b4300}
 #energyFilters label{font-weight:700;font-size:14px;margin-top:4px}#energyFilters select{width:100%}
+.pw.bad{background:#ffd9d9;border-color:#e59a9a;color:#7a1414}
