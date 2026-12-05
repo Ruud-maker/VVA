@@ -142,3 +142,6 @@ textarea{min-height:75px}
 .pw.fast{background:#c8f2c5;border-color:#8fd08a;color:#14532d}.pw.ultra{background:#ffe9a8;border-color:#e0c060;color:#5b4300}
 #energyFilters label{font-weight:700;font-size:14px;margin-top:4px}#energyFilters select{width:100%}
 .pw.bad{background:#ffd9d9;border-color:#e59a9a;color:#7a1414}
+
+/* --- Zes tabs --- */
+@media (min-width:701px){.tabs{grid-template-columns:repeat(3,1fr)}}

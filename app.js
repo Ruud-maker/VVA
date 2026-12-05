@@ -108,7 +108,8 @@ function transferTaricCode(){
 
 async function openImport(btn){
  // Eenvoudige wachtwoordpoort voor de statische GitHub Pages-versie.
- if(sessionStorage.getItem('vvaImportUnlocked')==='yes'){showTab('import',btn);return}
+ let deviceOk=false;try{deviceOk=localStorage.getItem('vvaImportUnlockedDevice')==='yes'}catch(e){deviceOk=false}
+ if(sessionStorage.getItem('vvaImportUnlocked')==='yes'||deviceOk){showTab('import',btn);return}
  const entered=window.prompt('Import & BPM is alleen toegankelijk voor de beheerder. Voer het beheerderswachtwoord in:');
  if(entered===null)return;
  try{
@@ -116,7 +117,9 @@ async function openImport(btn){
   const digest=await crypto.subtle.digest('SHA-256',bytes);
   const hash=Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,'0')).join('');
   if(hash==='e57ac1f27fed2fbca1b5dd85737400d3318860f5133526d51658dd5536de984a'){
-   sessionStorage.setItem('vvaImportUnlocked','yes');showTab('import',btn);
+   sessionStorage.setItem('vvaImportUnlocked','yes');
+   try{if(window.confirm('Wachtwoord correct. Dit apparaat onthouden, zodat je het hier niet opnieuw hoeft in te voeren?'))localStorage.setItem('vvaImportUnlockedDevice','yes')}catch(e){console.debug('[VVA]',e)}
+   showTab('import',btn);
   }else{alert('Onjuist wachtwoord. Import & BPM blijft afgeschermd.');}
  }catch(e){alert('De wachtwoordcontrole werkt niet in deze browser. Open de website via HTTPS en probeer opnieuw.');}
 }
@@ -2477,7 +2480,7 @@ async function recognizeSelectedPlate(){
   else if(e.key === 'Home') j = 0;
   else if(e.key === 'End') j = tabs.length - 1;
   if(j === null) return;
-  e.preventDefault(); tabs[j].focus(); tabs[j].click();
+  e.preventDefault(); tabs[j].focus(); if(!tabs[j].hasAttribute('data-gated')) tabs[j].click();
  });
 })();
 
@@ -2859,4 +2862,14 @@ function ndwGroupLocations(list){
 (function(){
  const g=document.getElementById('energyGroup');
  if(g)g.addEventListener('change',()=>{if(energyPoint)searchEnergyNearby()});
+})();
+
+
+/* Import & BPM: wachtwoord onthouden op dit apparaat, met een knop om weer te vergrendelen */
+(function(){
+ const b=document.getElementById('importLock');if(!b)return;
+ b.addEventListener('click',()=>{
+  try{sessionStorage.removeItem('vvaImportUnlocked');localStorage.removeItem('vvaImportUnlockedDevice')}catch(e){console.debug('[VVA]',e)}
+  showTab('vehicle',document.getElementById('tab-vehicle'));
+ });
 })();

@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="nl"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/>
 <meta content="#0756a5" name="theme-color"/>
-<link rel="stylesheet" href="styles.css"/><meta name="description" content="VVA Check: haal RDW-voertuiggegevens op via kenteken of VIN, controleer terugroepacties, vergelijk marktprijzen en bereken waarde, BPM en EV-kosten."/>
+<link rel="stylesheet" href="styles.css"/><meta name="description" content="VVA Check: haal RDW-voertuiggegevens op via kenteken of VIN, controleer terugroepacties, bereken EV-kosten en zoek laadpunten met live beschikbaarheid."/>
 <meta property="og:type" content="website"/><meta property="og:locale" content="nl_NL"/>
 <meta property="og:title" content="VVA Check – Vehicle Valuation Assistant"/>
-<meta property="og:description" content="Voertuiggegevens, terugroepacties, marktprijzen en EV-check op basis van kenteken of VIN."/>
+<meta property="og:description" content="Voertuiggegevens, terugroepacties, APK, EV-check en laadpunten met live beschikbaarheid op basis van kenteken of VIN."/>
 <link rel="icon" type="image/png" href="icons/favicon-64.png"/>
 <link rel="preload" as="image" href="hero.webp"/>
 <link rel="manifest" href="manifest.webmanifest"/>
@@ -17,7 +17,7 @@
 </head><body>
 <header aria-label="VVA Check met uw Volvo EX30, Hollandse molen en zon" class="hero"></header>
 <main>
-<noscript><section class="panel" style="padding:16px"><h1 style="font-size:22px;margin:0 0 8px">VVA Check – voertuigen controleren en waarderen</h1><p>Haal RDW-gegevens op via kenteken of VIN, controleer terugroepacties en APK, bereken BPM en importkosten en vergelijk de kosten van een elektrische auto met benzine. Voor de rekentools is JavaScript nodig; zet dat aan in je browser. Lees ondertussen onze uitleg: <a href="bpm-uitleg.html">BPM</a>, <a href="apk-uitleg.html">APK</a>, <a href="terugroepacties.html">terugroepacties</a> en <a href="ev-batterij-check.html">EV-batterij</a>.</p></section></noscript>
+<noscript><section class="panel" style="padding:16px"><h1 style="font-size:22px;margin:0 0 8px">VVA Check – voertuigen controleren en waarderen</h1><p>Haal RDW-gegevens op via kenteken of VIN, controleer terugroepacties en APK, zoek laadpunten met live beschikbaarheid en vergelijk de kosten van een elektrische auto met benzine. Voor de rekentools is JavaScript nodig; zet dat aan in je browser. Lees ondertussen onze uitleg: <a href="bpm-uitleg.html">BPM</a>, <a href="apk-uitleg.html">APK</a>, <a href="terugroepacties.html">terugroepacties</a> en <a href="ev-batterij-check.html">EV-batterij</a>.</p></section></noscript>
 <section class="panel lookup">
 <div class="lookupgroup"><div><label for="plate">🚘 Kenteken (NL)</label><div class="nl-plate" aria-label="Nederlands geel kenteken"><div class="nl-plate-eu"><span class="nl-eu-stars">✦</span><span class="nl-eu-country">NL</span></div><input autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" id="plate" maxlength="8" placeholder="XX-123-X" aria-label="Vul Nederlands kenteken in"/></div></div><button onclick="lookupRDW()">⌕ RDW-gegevens opvragen</button></div>
 <div class="lookupgroup plate-photo-actions" style="grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
@@ -47,7 +47,7 @@
 
 
 <nav class="tabs" role="tablist" aria-label="Onderdelen van VVA Check">
-<button type="button" class="tab active" role="tab" id="tab-vehicle" aria-controls="vehicle" aria-selected="true" tabindex="0" onclick="showTab('vehicle',this)">🚘 Voertuig</button><button type="button" class="tab" role="tab" id="tab-energy" aria-controls="energy" aria-selected="false" tabindex="-1" onclick="showTab('energy',this)">⛽ Tankstations &amp; laadpunten</button><button type="button" class="tab" role="tab" id="tab-evcheck" aria-controls="evcheck" aria-selected="false" tabindex="-1" onclick="showTab('evcheck',this)">⚡ EV Check</button><button type="button" class="tab" role="tab" id="tab-dossier" aria-controls="dossier" aria-selected="false" tabindex="-1" onclick="showTab('dossier',this)">▱ Dossierbeheer</button>
+<button type="button" class="tab active" role="tab" id="tab-vehicle" aria-controls="vehicle" aria-selected="true" tabindex="0" onclick="showTab('vehicle',this)">🚘 Voertuig</button><button type="button" class="tab" role="tab" id="tab-energy" aria-controls="energy" aria-selected="false" tabindex="-1" onclick="showTab('energy',this)">⛽ Tankstations &amp; laadpunten</button><button type="button" class="tab" role="tab" id="tab-evcheck" aria-controls="evcheck" aria-selected="false" tabindex="-1" onclick="showTab('evcheck',this)">⚡ EV Check</button><button type="button" class="tab" role="tab" id="tab-import" aria-controls="import" aria-selected="false" tabindex="-1" data-gated="1" onclick="openImport(this)">🔒 Import &amp; BPM</button><button type="button" class="tab" role="tab" id="tab-valuation" aria-controls="valuation" aria-selected="false" tabindex="-1" onclick="showTab('valuation',this)">€ Waardering</button><button type="button" class="tab" role="tab" id="tab-dossier" aria-controls="dossier" aria-selected="false" tabindex="-1" onclick="showTab('dossier',this)">▱ Dossierbeheer</button>
 </nav>
 <section class="tabpane active" id="vehicle" role="tabpanel" aria-labelledby="tab-vehicle">
 <div id="vehiclePhotoPanel" class="panel" style="margin-bottom:14px;display:none">
@@ -174,7 +174,8 @@
  </div>
 </section></section>
 
-<section class="tabpane" id="import">
+<section class="tabpane" id="import" role="tabpanel" aria-labelledby="tab-import">
+<div style="text-align:right;margin-bottom:6px"><button type="button" class="secondary" id="importLock" style="padding:6px 12px">🔒 Op dit apparaat vergrendelen</button></div>
 <p class="hint import-intro">Eén overzicht voor de voorbereiding van de import van een personenauto. Vul alleen de gegevens in die op jouw situatie van toepassing zijn. VVA geeft indicaties; controleer bedragen en voorwaarden altijd bij de officiële instanties of een specialist.</p>
 
 <div class="import-layout">
@@ -309,7 +310,7 @@
   </div>
  </div>
 </section>
-<section class="tabpane" id="valuation">
+<section class="tabpane" id="valuation" role="tabpanel" aria-labelledby="tab-valuation">
  <div class="panel card">
   <div class="cardhead">€ Dagwaarde &amp; voertuigwaardering</div>
   <div class="cardbody">
