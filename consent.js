@@ -3,6 +3,9 @@
  'use strict';
  var KEY = 'vva_ads_consent';
  var ADS = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8699350008843793';
+ // Zet op true zodra het Europese toestemmingsbericht in AdSense (Privacy en berichten) is gepubliceerd.
+ // Dan laadt de AdSense-code direct en toont Google zelf het toestemmingsbericht; de eigen banner is dan uit.
+ var USE_GOOGLE_CMP = false;
 
  function get(){ try{ return localStorage.getItem(KEY); }catch(e){ return null; } }
  function set(v){ try{ localStorage.setItem(KEY, v); }catch(e){} }
@@ -30,10 +33,19 @@
   var first = d.querySelector('button'); if(first) first.focus();
  }
 
- var c = get();
- if(c === 'granted') loadAds();
- else if(c !== 'denied') showBanner();
+ if(USE_GOOGLE_CMP){
+  loadAds();
+ }else{
+  var c = get();
+  if(c === 'granted') loadAds();
+  else if(c !== 'denied') showBanner();
+ }
 
  var link = document.getElementById('cookieSettings');
- if(link) link.addEventListener('click', showBanner);
+ if(link) link.addEventListener('click', function(){
+  if(USE_GOOGLE_CMP){
+   // Officiële functie van Google om het toestemmingsbericht opnieuw te tonen
+   if(window.googlefc && googlefc.callbackQueue && googlefc.showRevocationMessage) googlefc.callbackQueue.push(googlefc.showRevocationMessage);
+  }else showBanner();
+ });
 })();
