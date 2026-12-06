@@ -886,7 +886,7 @@ function calcBpmFromImport(){
  if(!(gross>0)){
   if(!(co2>=0)){alert('Vul bruto BPM in of haal RDW-gegevens met CO₂-uitstoot op.');return}
   const year=firstDate?Number(firstDate.slice(0,4)):0;
-  if(year&&year<2026){alert('Voor voertuigen met een eerste toelating vóór 2026 moet het toepasselijke historische BPM-tarief worden vastgesteld. Vul de gecontroleerde bruto BPM handmatig in.');return}
+  if(year!==2026){alert(year?'De ingebouwde BPM-tarieven gelden alleen voor een eerste toelating in 2026. Voor '+year+' moet je de gecontroleerde bruto BPM handmatig invullen.':'Vul eerst de datum eerste toelating in bij het tabblad Voertuig, of vul de gecontroleerde bruto BPM handmatig in.');return}
   if(v('co2Weighted')&&Number(v('co2Weighted'))>0){alert('Er is ook een gewogen CO₂-waarde aanwezig. Controleer welke CO₂-meetwaarde voor deze auto en aangifte wettelijk geldt.');return}
   const bands=[{from:0,base:687,rate:2},{from:77,base:841,rate:82},{from:100,base:2727,rate:181},{from:139,base:9786,rate:297},{from:155,base:14538,rate:594}];
   let band=bands[0];for(const b of bands){if(co2>=b.from)band=b;}
@@ -900,7 +900,7 @@ function calcBpmFromImport(){
  const net=gross*(1-dep/100);$('netBpm').value=money(net);
  $('bpmDetail').innerHTML='<b>Indicatieve resterende BPM: '+money(net)+'</b><br>Bruto BPM: '+money(gross)+'<br>Afschrijving ('+dep+'%): '+money(gross-net)+'<br>Methode: '+esc(v('bpmMethod'))+'<br><small>'+calculationNote+' Afschrijvingspercentage moet afzonderlijk zijn onderbouwd met de toegestane methode. Voor oudere voertuigen, afwijkende CO₂-meetmethoden en bijzondere voertuigcategorieën is een historische tariefcontrole nodig. Geen BPM-aangifte.</small><br><a href="https://www.belastingdienst.nl/wps/wcm/connect/nl/bpm/content/personenauto-bpm-tarief-berekenen" target="_blank" rel="noopener">Controleer officiële BPM-regels ↗</a>';
 }
-function calcImport(){const price=n('importPrice'),freight=n('freight'),rate=n('importDuty'),vatRate=n('vatRate')/100,origin=v('importOrigin');if(!price){alert('Vul aankoopprijs in.');return}const base=price+freight,duty=origin==='non-eu'?base*rate/100:0,vat=origin==='non-eu'?(base+duty+n('otherCosts'))*vatRate:0,total=price+freight+duty+vat+n('otherCosts')+n('inland')+n('rdwCosts');$('importResult').innerHTML='Aankoopprijs: '+money(price)+'<br>Transport tot EU-grens: '+money(freight)+'<br>Indicatief invoerrecht: '+money(duty)+'<br>Indicatieve btw: '+money(vat)+'<br>Overige kosten: '+money(n('otherCosts')+n('inland')+n('rdwCosts'))+'<hr><span class="total">Totaal vóór BPM: '+money(total)+'</span><small>Vereenvoudigde indicatie; controleer de wettelijke douane- en btw-grondslag.</small>'}
+function calcImport(){const price=n('importPrice'),freight=v('importOrigin')==='non-eu'?n('freight'):0,rate=n('importDuty'),vatRate=n('vatRate')/100,origin=v('importOrigin');if(!price){alert('Vul aankoopprijs in.');return}const base=price+freight,duty=origin==='non-eu'?base*rate/100:0,vat=origin==='non-eu'?(base+duty+n('otherCosts'))*vatRate:0,total=price+freight+duty+vat+n('otherCosts')+n('inland')+n('rdwCosts');$('importResult').innerHTML='Aankoopprijs: '+money(price)+'<br>Transport tot EU-grens: '+money(freight)+'<br>Indicatief invoerrecht: '+money(duty)+'<br>Indicatieve btw: '+money(vat)+'<br>Overige kosten: '+money(n('otherCosts')+n('inland')+n('rdwCosts'))+'<hr><span class="total">Totaal vóór BPM: '+money(total)+'</span><small>Vereenvoudigde indicatie; controleer de wettelijke douane- en btw-grondslag.</small>'}
 
 // Foto-naar-marktvergelijking: foto blijft lokaal op het apparaat; advertenties worden bewust handmatig gecontroleerd.
 let marketAds=[];
@@ -2872,4 +2872,59 @@ function ndwGroupLocations(list){
   try{sessionStorage.removeItem('vvaImportUnlocked');localStorage.removeItem('vvaImportUnlockedDevice')}catch(e){console.debug('[VVA]',e)}
   showTab('vehicle',document.getElementById('tab-vehicle'));
  });
+})();
+
+
+/* VVA import v2: velden verbergen bij EU, voertuiggegevens overnemen, totaalbedrag, uitkomsten als tekst */
+(function(){
+ const $=id=>document.getElementById(id);
+ function nonEuTargets(){
+  const t=['freight','importDuty','vatRate'].map(id=>$(id)&&$(id).closest('div')).filter(Boolean);
+  const card=$('taricCode')&&$('taricCode').closest('section');
+  if(card)t.push(card);
+  return t;
+ }
+ function applyOrigin(){
+  const non=$('importOrigin')&&$('importOrigin').value==='non-eu';
+  nonEuTargets().forEach(e=>{e.hidden=!non});
+  renderTotal();
+ }
+ function importCalc(){
+  const price=n('importPrice');if(!(price>0))return null;
+  const non=v('importOrigin')==='non-eu',freight=non?n('freight'):0,base=price+freight;
+  const duty=non?base*n('importDuty')/100:0,vat=non?(base+duty+n('otherCosts'))*(n('vatRate')/100):0;
+  const other=n('otherCosts')+n('inland')+n('rdwCosts');
+  return {price,freight,duty,vat,other,total:price+freight+duty+vat+other};
+ }
+ function renderTotal(){
+  const box=$('importTotal');if(!box)return;
+  const c=importCalc();
+  if(!c){box.textContent='Vul de aankoopprijs in bij stap 1.';return}
+  const gross=n('grossBpm'),depOk=v('depreciation')!=='',hasBpm=gross>0&&depOk;
+  const bpm=hasBpm?gross*(1-n('depreciation')/100):0;
+  let html='Aankoop en importkosten (stap 1): <b>'+money(c.total)+'</b><br>Resterende BPM (stap 2): <b>'+(hasBpm?money(bpm):'nog niet ingevuld')+'</b><hr><span class="total">Totaal ≈ '+money(c.total+bpm)+'</span>';
+  if(!hasBpm)html+='<small>Dit is exclusief BPM. Vul stap 2 in voor het volledige bedrag.</small>';
+  box.innerHTML=html;
+ }
+ function fmtDate(d){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(d);return m?m[3]+'-'+m[2]+'-'+m[1]:d}
+ let lastCar='';
+ function renderCar(){
+  const box=$('importCar'),pane=$('import');
+  if(!box||!pane||!pane.classList.contains('active'))return;
+  const g=id=>($(id)||{}).value||'';
+  const name=[g('make'),g('model')].filter(Boolean).join(' ');
+  const miss='<span style="color:#a33">ontbreekt</span>';
+  const item=(label,val,unit)=>label+': '+(val?'<b>'+esc(val)+(unit||'')+'</b>':miss);
+  const html='<b>Voertuig uit je voertuigcheck</b><br>'+(name?esc(name):'<span style="color:#a33">Nog geen voertuig opgehaald</span>')+'<br>'+[item('Brandstof',g('fuel')),item('Eerste toelating',g('first')?fmtDate(g('first')):''),item('CO₂',g('co2'),' g/km')].join(' · ')+'<br><button type="button" class="secondary" id="importCarEdit" style="margin-top:6px;padding:6px 12px">Gegevens aanpassen op het tabblad Voertuig</button>';
+  if(html!==lastCar){box.innerHTML=html;lastCar=html}
+ }
+ const box=$('importCar');
+ if(box)box.addEventListener('click',e=>{if(e.target&&e.target.id==='importCarEdit')showTab('vehicle',$('tab-vehicle'))});
+ const o=$('importOrigin');if(o)o.addEventListener('change',applyOrigin);
+ const pane=$('import');if(pane)pane.addEventListener('input',renderTotal);
+ ['calcImport','calcBpmFromImport'].forEach(name=>{
+  const f=window[name];
+  if(typeof f==='function')window[name]=function(){const r=f.apply(this,arguments);renderTotal();return r};
+ });
+ applyOrigin();renderCar();setInterval(renderCar,700);
 })();

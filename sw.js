@@ -1,7 +1,7 @@
 /* VVA Check service worker.
    Verhoog VERSION bij elke wijziging aan index.html, app.js, styles.css, consent.js of pwa.js,
    zodat gebruikers de nieuwe versie krijgen. */
-const VERSION = 'v20';
+const VERSION = 'v21';
 const CACHE = 'vva-check-' + VERSION;
 
 // Moet allemaal bestaan, anders mislukt de installatie.

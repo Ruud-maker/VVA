@@ -178,6 +178,7 @@
 <section class="tabpane" id="import" role="tabpanel" aria-labelledby="tab-import">
 <div style="text-align:right;margin-bottom:6px"><button type="button" class="secondary" id="importLock" style="padding:6px 12px">🔒 Op dit apparaat vergrendelen</button></div>
 <p class="hint import-intro">Eén overzicht voor de voorbereiding van de import van een personenauto. Vul alleen de gegevens in die op jouw situatie van toepassing zijn. VVA geeft indicaties; controleer bedragen en voorwaarden altijd bij de officiële instanties of een specialist.</p>
+<div class="result" id="importCar"></div>
 
 <div class="import-layout">
  <section class="panel card">
@@ -209,7 +210,7 @@
     <div><label for="depreciation">Afschrijving (%)</label><input id="depreciation" min="0" max="100" step=".01" type="number" placeholder="Bijv. 65"/></div>
     <div class="wide"><label for="bpmMethod">Methode / onderbouwing</label><select id="bpmMethod"><option>Koerslijst</option><option>Taxatierapport</option><option>Forfaitaire tabel</option><option>Anders / nader te onderbouwen</option></select></div>
     <div><label for="grossBpmRdw">Bruto BPM volgens RDW (€)</label><input id="grossBpmRdw" type="number" placeholder="Indien beschikbaar"/></div>
-    <div><label for="netBpm">Resterende BPM (indicatie, €)</label><input id="netBpm" type="text" readonly placeholder="Wordt berekend"/></div>
+    <div hidden><input id="netBpm" type="text" readonly/></div>
    </div>
    <div class="actions"><button onclick="calcBpmFromImport()">Bereken BPM-indicatie</button></div>
    <div class="result" id="bpmDetail">Vul bruto BPM en afschrijving in en bereken de indicatie.</div>
@@ -217,7 +218,8 @@
   </div>
  </section>
 
- <section class="panel card">
+ <section class="panel card" id="importTotalCard"><div class="cardhead">Totaal in Nederland (indicatie)</div><div class="cardbody"><div class="result" id="importTotal">Vul de aankoopprijs in bij stap 1.</div><p class="hint">Telt de kosten uit stap 1 en de resterende BPM uit stap 2 bij elkaar op. Dit is geen offerte en geen aangifte.</p></div></section>
+<section class="panel card">
   <div class="cardhead">3. Goederencode, oorsprong &amp; invoerrecht</div>
   <div class="cardbody">
    <p class="hint">Leg de gecontroleerde tariefgegevens op één plek vast. Gebruik het officiële Gebruikstarief voor de indeling, het toepasselijke recht en eventuele maatregelen.</p>
