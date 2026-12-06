@@ -2928,3 +2928,29 @@ function ndwGroupLocations(list){
  });
  applyOrigin();renderCar();setInterval(renderCar,700);
 })();
+
+
+/* VVA mrb v1: wegenbelasting (motorrijtuigenbelasting) als invoer, met uitleg en link naar de officiële rekenhulp */
+(function(){
+ const $=id=>document.getElementById(id);
+ let last='';
+ function render(){
+  const pane=$('import');if(!pane||!pane.classList.contains('active'))return;
+  const hint=$('mrbHint'),year=$('mrbYear');if(!hint||!year)return;
+  const fuel=String(($('fuel')||{}).value||'').toLowerCase(),co2=String(($('co2')||{}).value||'').trim();
+  const hybrid=String(($('hybridClass')||{}).value||'').toUpperCase()==='OVC-HEV';
+  const mass=Number(($('mass')||{}).value);
+  const q=n('mrbQuarter');
+  let lines=[];
+  if(hybrid)lines.push('Plug-in hybride: sinds 2026 geldt het volledige tarief.');
+  else if(fuel.includes('elektr')||co2==='0')lines.push('Volledig elektrische personenauto: van 2026 tot en met 2028 betaal je 70% van het tarief van een vergelijkbare benzineauto.');
+  lines.push(mass>0?'Massa rijklaar: '+mass+' kg. Sinds 1 juli 2026 telt de massa rijklaar mee in de berekening.':'Massa rijklaar ontbreekt; je hebt die nodig in de rekenhulp.');
+  lines.push('Het tarief verschilt per provincie en wordt elk jaar op 1 januari aangepast.');
+  const hHtml=lines.map(esc).join(' ');
+  const yHtml=q>0?'Wegenbelasting: ca. <b>'+money(q*4)+' per jaar</b> ('+money(q)+' per kwartaal). Dit staat los van het totaal hierboven, want het is een terugkerende kost.':'';
+  const sig=hHtml+'|'+yHtml;
+  if(sig!==last){hint.innerHTML=hHtml;year.innerHTML=yHtml;last=sig}
+ }
+ const f=$('mrbQuarter');if(f)f.addEventListener('input',render);
+ setInterval(render,700);
+})();
