@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-<url><loc>https://vvacheck.nl/</loc></url>
-<url><loc>https://vvacheck.nl/bpm-uitleg.html</loc></url>
-<url><loc>https://vvacheck.nl/apk-uitleg.html</loc></url>
-<url><loc>https://vvacheck.nl/terugroepacties.html</loc></url>
-<url><loc>https://vvacheck.nl/ev-batterij-check.html</loc></url>
-<url><loc>https://vvacheck.nl/over-ons.html</loc></url>
-<url><loc>https://vvacheck.nl/contact.html</loc></url>
-<url><loc>https://vvacheck.nl/privacy.html</loc></url>
-<url><loc>https://vvacheck.nl/occasion-controleren.html</loc></url>
-<url><loc>https://vvacheck.nl/laadkosten-uitleg.html</loc></url>
-<url><loc>https://vvacheck.nl/wegenbelasting-uitleg.html</loc></url>
+  <url><loc>https://vvacheck.nl/index.html</loc><lastmod>2026-12-09</lastmod></url>
+  <url><loc>https://vvacheck.nl/dagwaarde-auto.html</loc><lastmod>2026-12-09</lastmod></url>
+  <url><loc>https://vvacheck.nl/auto-importeren-duitsland.html</loc><lastmod>2026-12-09</lastmod></url>
+  <url><loc>https://vvacheck.nl/bpm-uitleg.html</loc><lastmod>2026-12-09</lastmod></url>
+  <url><loc>https://vvacheck.nl/occasion-controleren.html</loc><lastmod>2026-12-09</lastmod></url>
+  <url><loc>https://vvacheck.nl/ev-batterij-check.html</loc><lastmod>2026-12-09</lastmod></url>
+  <url><loc>https://vvacheck.nl/apk-uitleg.html</loc><lastmod>2026-12-09</lastmod></url>
+  <url><loc>https://vvacheck.nl/terugroepacties.html</loc><lastmod>2026-12-09</lastmod></url>
+  <url><loc>https://vvacheck.nl/laadkosten-uitleg.html</loc><lastmod>2026-12-09</lastmod></url>
+  <url><loc>https://vvacheck.nl/wegenbelasting-uitleg.html</loc><lastmod>2026-12-09</lastmod></url>
+  <url><loc>https://vvacheck.nl/over-ons.html</loc><lastmod>2026-12-09</lastmod></url>
+  <url><loc>https://vvacheck.nl/contact.html</loc><lastmod>2026-12-09</lastmod></url>
+  <url><loc>https://vvacheck.nl/privacy.html</loc><lastmod>2026-12-09</lastmod></url>
 </urlset>
