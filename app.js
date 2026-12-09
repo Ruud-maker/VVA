@@ -2954,3 +2954,220 @@ function ndwGroupLocations(list){
  const f=$('mrbQuarter');if(f)f.addEventListener('input',render);
  setInterval(render,700);
 })();
+
+
+/* VVA volvo v1: koppeling met de eigen Volvo (alleen beheerder, via de Worker) */
+(function(){
+ const BASE='https://vva-ai-kenteken.vangompelruud.workers.dev/volvo/',KEY='vvaAdminCode';
+ const $=id=>document.getElementById(id);
+ const getCode=()=>{try{return localStorage.getItem(KEY)||''}catch(e){return ''}};
+ let linked=null,loaded=false,busy=false;
+ const setStatus=h=>{const s=$('volvoStatus');if(s)s.innerHTML=h};
+ async function call(path){
+  const c=getCode();
+  if(!c)return {status:0,data:{error:'Vul eerst de koppelcode in en tik op Opslaan.'}};
+  try{
+   const r=await fetch(BASE+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:c})});
+   return {status:r.status,data:await r.json().catch(()=>({}))};
+  }catch(e){return {status:0,data:{error:'De Worker is niet bereikbaar.'}}}
+ }
+ function explain(r){
+  if(r.status===401)return 'Onjuiste koppelcode. Voer hem opnieuw in.';
+  if(r.data&&r.data.relink)return 'Niet (meer) gekoppeld. Tik op “Koppel met Volvo”.';
+  return (r.data&&r.data.error)||'Er ging iets mis (HTTP '+r.status+').';
+ }
+ function pick(obj,re){
+  if(!obj||typeof obj!=='object')return null;
+  const k=Object.keys(obj).find(x=>re.test(x));if(!k)return null;
+  const v=obj[k];
+  if(v&&typeof v==='object'&&'value' in v)return {value:v.value,unit:v.unit||'',time:v.updatedAt||v.timestamp||''};
+  return {value:v,unit:'',time:''};
+ }
+ const T={IDLE:'Niet aan het laden',CHARGING:'Aan het laden',SCHEDULED:'Gepland',DONE:'Klaar met laden',ERROR:'Laadfout',DISCHARGING:'Ontladen',CONNECTED:'Aangesloten',DISCONNECTED:'Niet aangesloten',FAULT:'Storing'};
+ const tr=v=>T[String(v).toUpperCase()]||String(v);
+ const hhmm=t=>{const d=new Date(t);return isNaN(d)?'':d.toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'})};
+ function render(resp){
+  let root=resp.data||{};
+  if(root.data&&typeof root.data==='object'&&!/batteryChargeLevel/i.test(Object.keys(root).join(' ')))root=root.data;
+  const bat=pick(root,/^batteryChargeLevel$/i),tgt=pick(root,/targetBatteryChargeLevel/i),st=pick(root,/^chargingStatus$/i),
+        con=pick(root,/chargingConnectionStatus|^connectionStatus$/i),rng=pick(root,/electricRange|distanceToEmpty/i),
+        eta=pick(root,/estimatedCharging(Time|Duration)/i),pow=pick(root,/^chargingPower$|chargerPowerStatus/i);
+  const out=[];
+  if(bat&&bat.value!=null)out.push('<div style="font-size:30px;font-weight:800">🔋 '+esc(String(bat.value))+'%</div>');
+  else out.push('<div class="hint">Geen accupercentage in het antwoord van Volvo.</div>');
+  const rows=[];
+  if(tgt&&tgt.value!=null)rows.push('Streefpercentage: <b>'+esc(String(tgt.value))+'%</b>');
+  if(st&&st.value!=null)rows.push('Laadstatus: <b>'+esc(tr(st.value))+'</b>');
+  if(con&&con.value!=null)rows.push('Kabel: <b>'+esc(tr(con.value))+'</b>');
+  if(pow&&pow.value!=null&&typeof pow.value==='number')rows.push('Laadvermogen: <b>'+esc(String(pow.value>100?Math.round(pow.value/100)/10:pow.value))+' kW</b>');
+  if(eta&&eta.value!=null)rows.push('Nog te laden: <b>ca. '+esc(String(eta.value))+' min</b>');
+  if(rng&&rng.value!=null)rows.push('Actieradius: <b>'+esc(String(rng.value))+' '+esc(rng.unit||'km')+'</b>');
+  if(rows.length)out.push('<div style="line-height:1.7">'+rows.join('<br>')+'</div>');
+  // laadkosten tot het streefpercentage, met de accucapaciteit en het tarief uit de app
+  const cap=n('rdwBatteryNet')||n('battery'),price=window.energyChargePrice&&window.energyChargePrice.perKwh;
+  const soc=bat?Number(bat.value):NaN,goal=tgt&&Number(tgt.value)>0?Number(tgt.value):80;
+  if(cap>0&&price>0&&Number.isFinite(soc)&&goal>soc){
+   const need=cap*(goal-soc)/100,grid=need*1.1;
+   out.push('<div class="result" style="margin-top:8px">Laden van '+soc+'% naar '+goal+'%: <b>'+nlNum(need,1)+' kWh</b> in de accu, ongeveer <b>'+money(grid*price)+'</b> bij € '+nlNum(price,2)+' per kWh (10% laadverlies aangenomen).</div>');
+  }else if(Number.isFinite(soc)&&goal>soc)out.push('<div class="hint" style="margin-top:8px">Voor de laadkosten heb ik de accucapaciteit (tabblad Voertuig) en een tarief nodig. Zoek eerst laadpunten bij Tankstations &amp; laadpunten.</div>');
+  out.push('<div style="margin-top:8px"><button type="button" class="secondary" id="volvoChargers">⛽ Laadpunten in de buurt</button></div>');
+  const upd=bat&&bat.time?hhmm(bat.time):hhmm(resp.fetchedAt);
+  out.push('<small class="hint" style="display:block;margin-top:6px">Bijgewerkt om '+esc(upd)+'. Gegevens komen van Volvo en kunnen enkele minuten achterlopen.</small>');
+  out.push('<details class="more"><summary>Technische info (Volvo)</summary><pre style="white-space:pre-wrap;word-break:break-all;font-size:11px">'+esc(JSON.stringify(root).slice(0,1800))+'</pre></details>');
+  $('volvoData').innerHTML=out.join('');
+ }
+ async function refresh(){
+  if(busy)return;busy=true;
+  try{
+   const st=await call('status');
+   if(st.status!==200){linked=null;setStatus(esc(explain(st)));$('volvoData').innerHTML='';return}
+   linked=!!st.data.linked;
+   if(!linked){setStatus('Nog niet gekoppeld. Tik op “Koppel met Volvo”.');$('volvoData').innerHTML='';return}
+   const r=await call('state');
+   if(r.status!==200){setStatus(esc(explain(r)));$('volvoData').innerHTML='';if(r.data&&r.data.relink)linked=false;return}
+   setStatus('Gekoppeld.');render(r.data);
+  }finally{busy=false}
+ }
+ const det=$('volvoDetails');if(!det)return;
+ $('volvoSaveCode').addEventListener('click',()=>{
+  const v=($('volvoCode').value||'').trim();if(!v){setStatus('Vul de koppelcode in.');return}
+  try{localStorage.setItem(KEY,v)}catch(e){setStatus('Opslaan op dit apparaat lukt niet.');return}
+  $('volvoCode').value='';setStatus('Koppelcode opgeslagen op dit apparaat.');refresh();
+ });
+ $('volvoForget').addEventListener('click',()=>{try{localStorage.removeItem(KEY)}catch(e){console.debug('[VVA]',e)}linked=null;$('volvoData').innerHTML='';setStatus('Koppelcode van dit apparaat gewist.')});
+ $('volvoRefresh').addEventListener('click',refresh);
+ $('volvoLink').addEventListener('click',async()=>{
+  const r=await call('auth-url');
+  if(r.status===200&&r.data.url){setStatus('Je gaat naar Volvo om in te loggen. Vink “Onthoud mij” aan als dat wordt gevraagd.');location.href=r.data.url}
+  else setStatus(esc(explain(r)));
+ });
+ $('volvoUnlink').addEventListener('click',async()=>{
+  if(!window.confirm('Koppeling met Volvo verwijderen?'))return;
+  const r=await call('unlink');
+  if(r.status===200){linked=false;$('volvoData').innerHTML='';setStatus('Ontkoppeld.')}else setStatus(esc(explain(r)));
+ });
+ document.addEventListener('click',e=>{if(e.target&&e.target.id==='volvoChargers')showTab('energy',$('tab-energy'))});
+ // terugkeer van Volvo
+ try{
+  const p=new URLSearchParams(location.search).get('volvo');
+  if(p){
+   const msg={gekoppeld:'Gekoppeld met Volvo.',fout:'De koppeling is mislukt. Probeer het opnieuw.','niet-ingesteld':'De Volvo-koppeling is nog niet volledig ingesteld op de Worker.'}[p];
+   if(msg){showTab('evcheck',$('tab-evcheck'));det.open=true;setStatus(esc(msg));loaded=true;if(p==='gekoppeld')refresh()}
+   history.replaceState(null,'',location.pathname);
+  }
+ }catch(e){console.debug('[VVA]',e)}
+ setInterval(()=>{
+  const pane=$('evcheck');if(!pane||!pane.classList.contains('active')||!getCode())return;
+  if(!loaded){loaded=true;refresh();return}
+  if(linked&&det.open&&document.visibilityState==='visible'){tick=(typeof tick==='number'?tick:0)+1;if(tick%40===0)refresh()}
+ },1500);
+ let tick=0;
+})();
+
+
+/* VVA parking v1: parkeerplekken in de buurt en "mijn auto geparkeerd" (alleen op dit apparaat) */
+(function(){
+ const $=id=>document.getElementById(id),KEY='vvaParkedCar';
+ const pad=x=>String(x).padStart(2,'0'),hm=d=>pad(d.getHours())+':'+pad(d.getMinutes());
+ function walkHtml(p){
+  const g='https://www.google.com/maps/dir/?api=1&destination='+p.lat+','+p.lon+'&travelmode=walking';
+  if(isIosDevice())return '<a href="https://maps.apple.com/?daddr='+p.lat+','+p.lon+'&dirflg=w" target="_blank" rel="noopener">Looproute in Apple Maps</a> · <a href="'+g+'" target="_blank" rel="noopener">Google Maps</a>';
+  return '<a href="'+g+'" target="_blank" rel="noopener">Looproute naar mijn auto</a>';
+ }
+ // ---- Mijn auto geparkeerd ----
+ function load(){try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){return null}}
+ function untilDate(p){
+  if(!p||!p.until)return null;const m=/^(\d{2}):(\d{2})$/.exec(p.until);if(!m)return null;
+  const t=new Date(p.time),u=new Date(t);u.setHours(+m[1],+m[2],0,0);if(u<t)u.setDate(u.getDate()+1);return u;
+ }
+ function ago(ms){const m=Math.max(0,Math.round(ms/60000));if(m<1)return 'zojuist';if(m<60)return m+' min geleden';const h=Math.floor(m/60);return h+' uur'+(m%60?' en '+(m%60)+' min':'')+' geleden'}
+ function renderSaved(){
+  const box=$('parkSaved');if(!box)return;const p=load();
+  if(!p){box.textContent='Nog geen locatie bewaard.';return}
+  const t=new Date(p.time),u=untilDate(p);let line='';
+  if(u){const left=Math.round((u-Date.now())/60000);line='<br>Betaald tot <b>'+hm(u)+'</b>: '+(left>0?'nog <b'+(left<=10?' style="color:#a33"':'')+'>'+left+' min</b>':'<b style="color:#a33">verlopen</b>')}
+  box.innerHTML='🚗 Geparkeerd om <b>'+hm(t)+'</b> ('+pad(t.getDate())+'-'+pad(t.getMonth()+1)+'), '+ago(Date.now()-t.getTime())+(p.note?'<br>Notitie: <b>'+esc(p.note)+'</b>':'')+(p.acc?'<br><small>Nauwkeurigheid ongeveer '+Math.round(p.acc)+' m.</small>':'')+line+'<div style="margin-top:6px">'+walkHtml(p)+'</div><div style="margin-top:6px"><button type="button" class="secondary" id="parkClear" style="padding:6px 12px">Wissen</button></div>';
+ }
+ function save(){
+  const st=$('parkSaved');
+  if(!navigator.geolocation){st.textContent='GPS wordt niet ondersteund op dit apparaat.';return}
+  st.textContent='Locatie wordt bepaald…';
+  navigator.geolocation.getCurrentPosition(pos=>{
+   const p={lat:pos.coords.latitude,lon:pos.coords.longitude,acc:pos.coords.accuracy,time:new Date().toISOString(),note:($('parkNote').value||'').trim(),until:$('parkUntil').value||''};
+   try{localStorage.setItem(KEY,JSON.stringify(p))}catch(e){st.textContent='Opslaan op dit apparaat lukt niet.';return}
+   $('parkNote').value='';$('parkUntil').value='';renderSaved();
+  },err=>{st.textContent=err.code===1?'Geen toestemming voor GPS. Sta locatie toe in de instellingen van je browser.':'GPS kon de locatie niet bepalen. Probeer het buiten of nogmaals.'},{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+ }
+ // ---- Parkeerplekken zoeken ----
+ let point=null,items=[],shown=20,pLabel='';
+ const typeLabel=t=>({'multi-storey':'Parkeergarage','underground':'Ondergrondse garage','surface':'Parkeerterrein','street_side':'Straatparkeren','lane':'Straatparkeren'}[t]||'Parkeerplaats');
+ function feeOf(t){const f=String(t.fee||'').toLowerCase();if(f==='yes'||t.charge)return 'yes';if(f==='no')return 'no';return ''}
+ function mapEl(x){
+  const lat=x.lat??(x.center&&x.center.lat),lon=x.lon??(x.center&&x.center.lon);if(lat==null||lon==null)return null;
+  const t=x.tags||{};
+  if(/^(private|no)$/i.test(t.access||''))return null;
+  if(/^(garage_boxes|carports)$/i.test(t.parking||''))return null;
+  return {lat,lon,tags:t,kind:t.parking||'',fee:feeOf(t),distance:haversineKm(point,{lat,lon}),
+   name:t.name||[typeLabel(t.parking),t['addr:street']].filter(Boolean).join(' ')};
+ }
+ function card(x){
+  const t=x.tags,bits=[typeLabel(x.kind)];
+  bits.push(x.fee==='yes'?'betaald':x.fee==='no'?'gratis':'kosten onbekend');
+  if(t.capacity)bits.push(t.capacity+' plaatsen');
+  if(/customers/i.test(t.access||''))bits.push('alleen voor klanten');
+  if(/permit|residents/i.test(t.access||''))bits.push('alleen met vergunning');
+  if(t.maxstay)bits.push('max. '+t.maxstay);
+  const extra=[t.opening_hours?'Open: '+t.opening_hours:'',t.operator].filter(Boolean).join(' · ');
+  return '<div class="energy-card"><b>'+esc(x.name)+'</b><div>'+esc(bits.join(' · '))+'</div>'+(extra?'<div>'+esc(extra)+'</div>':'')+'<div><b>'+(x.distance<1?Math.round(x.distance*1000)+' m':x.distance.toFixed(2).replace('.',',')+' km')+'</b> · OpenStreetMap</div><div class="energy-links">'+routeHtml(x)+'</div></div>';
+ }
+ function render(){
+  const box=$('parkResults'),st=$('parkStatus');if(!box)return;
+  const street=$('parkStreet').checked,fee=$('parkFee').value;let hiddenFee=0,hiddenStreet=0;
+  let list=items.filter(x=>{if(!street&&/^(street_side|lane)$/i.test(x.kind)){hiddenStreet++;return false}return true});
+  if(fee!=='all')list=list.filter(x=>{if(!x.fee){hiddenFee++;return false}return fee==='free'?x.fee==='no':x.fee==='yes'});
+  let msg=list.length+' van '+items.length+' parkeerplekken binnen '+($('parkRadius').selectedOptions[0].textContent)+(pLabel?' van '+pLabel:'')+' via OpenStreetMap.';
+  if(hiddenStreet)msg+=' '+hiddenStreet+(hiddenStreet===1?' straatparkeerplek is':' straatparkeerplekken zijn')+' verborgen.';
+  if(hiddenFee)msg+=' '+hiddenFee+' zonder bekende kosten '+(hiddenFee===1?'is':'zijn')+' verborgen.';
+  st.textContent=msg;
+  if(!list.length){box.innerHTML='<div class="hint">Geen resultaten. Vergroot de straal of zet de filters uit.</div>';return}
+  const part=list.slice(0,shown);
+  box.innerHTML=part.map(card).join('')+(list.length>part.length?'<button type="button" class="secondary" id="parkMore">Toon meer ('+(list.length-part.length)+' resterend)</button>':'');
+ }
+ async function search(){
+  const st=$('parkStatus');if(!point){st.textContent='Kies eerst een locatie.';return}
+  const around='(around:'+Number($('parkRadius').value)+','+point.lat+','+point.lon+')';
+  st.textContent='Parkeerplekken worden gezocht…';$('parkResults').innerHTML='';
+  try{
+   const d=await fetchOverpass('[out:json][timeout:25];(node'+around+'[amenity=parking];way'+around+'[amenity=parking];relation'+around+'[amenity=parking];);out center tags;');
+   items=(d.elements||[]).map(mapEl).filter(Boolean).sort((a,b)=>a.distance-b.distance);shown=20;
+   if(!items.length){st.textContent='Geen parkeerplekken gevonden binnen deze straal in OpenStreetMap. Probeer een grotere straal.';return}
+   render();
+  }catch(e){st.textContent='OpenStreetMap kon de lijst niet laden: '+e.message}
+ }
+ function gps(){
+  const st=$('parkStatus');if(!navigator.geolocation){st.textContent='GPS wordt niet ondersteund. Vul een plaats of postcode in.';return}
+  st.textContent='Locatie wordt bepaald…';
+  navigator.geolocation.getCurrentPosition(pos=>{point={lat:pos.coords.latitude,lon:pos.coords.longitude};pLabel='jouw locatie';search()},
+   err=>{st.textContent=(err.code===1?'Geen toestemming voor GPS.':'GPS kon de locatie niet bepalen.')+' Je kunt ook een plaats of postcode invullen.'},{enableHighAccuracy:true,timeout:15000,maximumAge:300000});
+ }
+ async function place(){
+  const q=($('parkPlace').value||'').trim(),st=$('parkStatus');if(!q){st.textContent='Vul een plaats of postcode in.';return}
+  st.textContent='Locatie wordt opgezocht…';
+  try{
+   const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=nl&q='+encodeURIComponent(q));
+   if(!r.ok)throw Error('HTTP '+r.status);const a=await r.json();
+   if(!a.length){st.textContent='Die plaats of postcode is niet gevonden.';return}
+   point={lat:Number(a[0].lat),lon:Number(a[0].lon)};pLabel=q;search();
+  }catch(e){st.textContent='Zoeken van de locatie lukte niet: '+e.message}
+ }
+ if(!$('parkSave'))return;
+ $('parkSave').addEventListener('click',save);
+ $('parkSaved').addEventListener('click',e=>{if(e.target&&e.target.id==='parkClear'){try{localStorage.removeItem(KEY)}catch(x){console.debug('[VVA]',x)}renderSaved()}});
+ $('parkGps').addEventListener('click',gps);$('parkPlaceGo').addEventListener('click',place);
+ $('parkPlace').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();place()}});
+ $('parkRadius').addEventListener('change',()=>{if(point)search()});
+ $('parkFee').addEventListener('change',()=>{if(items.length){shown=20;render()}});
+ $('parkStreet').addEventListener('change',()=>{if(items.length){shown=20;render()}});
+ $('parkResults').addEventListener('click',e=>{if(e.target&&e.target.id==='parkMore'){shown+=20;render()}});
+ renderSaved();setInterval(()=>{const pane=$('parking');if(pane&&pane.classList.contains('active'))renderSaved()},30000);
+})();
