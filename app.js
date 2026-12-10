@@ -250,14 +250,21 @@ async function updateVehiclePhoto(){
   const makeTokens=normalizePhotoToken(make).split(' ').filter(t=>t.length>1);
   const modelTokens=normalizePhotoToken(model).split(' ').filter(t=>t.length>1);
   const yearToken=year && Number(year)>=2000 ? year : '';
+  const rejectContext=/\b(fire|training|firestation|fire station|scrap|scrapyard|wreck|wrecked|salvage|crash|accident|damaged|damage|parts|spare parts|police|ambulance|taxi|rally|race|racing|prototype|scale model|toy|model car|interior|engine|gearbox|wheel|tyre|tire|auction|for sale|abandoned|burnt|burned)\b/i;
   const candidates=pages.map(p=>{
-    const title=normalizePhotoToken((p.title||'').replace(/^file /,''));
-    const hasMake=makeTokens.every(t=>title.includes(t));
-    const hasModel=modelTokens.every(t=>title.includes(t));
-    const hasYear=!yearToken||title.includes(yearToken);
-    const score=(hasMake?5:0)+(hasModel?8:0)+(hasYear?5:0);
-    return {page:p,score,hasYear};
-  }).filter(x=>x.score>=13&&x.page.imageinfo?.[0]?.thumburl);
+    const info=p.imageinfo?.[0]||{};
+    const titleRaw=(p.title||'').replace(/^file:/i,'');
+    const title=normalizePhotoToken(titleRaw);
+    const description=String(info.extmetadata?.ImageDescription?.value||'').replace(/<[^>]*>/g,' ');
+    const context=titleRaw+' '+description;
+    const titleTokens=title.split(' ');
+    const hasMake=makeTokens.every(t=>titleTokens.includes(t));
+    const hasModel=modelTokens.every(t=>titleTokens.includes(t));
+    const hasYear=!yearToken||titleTokens.includes(yearToken);
+    const rejected=rejectContext.test(context);
+    const score=(hasMake?7:0)+(hasModel?12:0)+(hasYear?6:0);
+    return {page:p,score,hasMake,hasModel,rejected};
+  }).filter(x=>x.hasMake&&x.hasModel&&!x.rejected&&x.score>=19&&x.page.imageinfo?.[0]?.thumburl);
   candidates.sort((a,b)=>b.score-a.score);
   const chosen=candidates[0];
   if(!chosen){
@@ -279,10 +286,9 @@ async function updateVehiclePhoto(){
   img.src=info.thumburl;
   img.onload=()=>{
     if(request!==vehiclePhotoRequest)return;
-    const source=(chosen.page.title||'Wikimedia Commons').replace(/^File:/i,'');
     const creditText=credit?' Fotocredit: '+credit+'.':'';
     const licenseText=licenseUrl?' Licentie: '+licenseUrl+'.':'';
-    $('vehiclePhotoNote').textContent='Voorbeeldfoto op basis van merk en model: '+source+'. Dit is een modelindicatie, geen foto van de individuele auto.'+creditText+licenseText;
+    $('vehiclePhotoNote').textContent='Voorbeeldfoto van '+[make,model].filter(Boolean).join(' ')+'. Dit is een modelindicatie, geen foto van de individuele auto.'+creditText+licenseText;
     saveLastVehicle();
   };
   img.onerror=()=>{
