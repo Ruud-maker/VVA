@@ -1,6 +1,6 @@
 {
   "id": "./",
-  "name": "VVA Check – Vehicle Verification Assistant",
+  "name": "VVA Check – Vehicle Valuation Assistant",
   "short_name": "VVA Check",
   "description": "Voertuiggegevens via kenteken of VIN, terugroepacties, marktprijzen en EV-check.",
   "lang": "nl",

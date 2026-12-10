@@ -1,7 +1,7 @@
 /* VVA Check service worker.
    Verhoog VERSION bij elke wijziging aan index.html, app.js, styles.css, consent.js of pwa.js,
    zodat gebruikers de nieuwe versie krijgen. */
-const VERSION = 'v25';
+const VERSION = 'v24';
 const CACHE = 'vva-check-' + VERSION;
 
 // Moet allemaal bestaan, anders mislukt de installatie.
@@ -12,7 +12,7 @@ const CORE = [
   'icons/apple-touch-icon.png', 'icons/favicon-64.png'
 ];
 // Optioneel: wordt meegenomen als het bestaat.
-const OPTIONAL = ['ev-data/open-ev-data.json', 'site.css', 'apk-uitleg.html', 'terugroepacties.html', 'ev-batterij-check.html', 'over-ons.html', 'contact.html', 'privacy.html', 'occasion-controleren.html', 'laadkosten-uitleg.html', 'wegenbelasting-uitleg.html'];
+const OPTIONAL = ['ev-data/open-ev-data.json', 'site.css', 'bpm-uitleg.html', 'apk-uitleg.html', 'terugroepacties.html', 'ev-batterij-check.html', 'over-ons.html', 'contact.html', 'privacy.html', 'occasion-controleren.html', 'laadkosten-uitleg.html', 'wegenbelasting-uitleg.html'];
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
