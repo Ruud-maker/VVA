@@ -241,7 +241,7 @@ async function updateVehiclePhoto(){
  img.dataset.matchStatus='';
  img.dataset.sourceTitle='';
  try{
-  const url='https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch='+encodeURIComponent('filetype:bitmap '+query)+'&gsrnamespace=6&gsrlimit=30&prop=imageinfo&iiprop=url&iiurlwidth=900&format=json&origin=*';
+  const url='https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch='+encodeURIComponent('filetype:bitmap '+query)+'&gsrnamespace=6&gsrlimit=30&prop=imageinfo&iiprop=url%7Cextmetadata&iiurlwidth=900&format=json&origin=*';
   const response=await fetch(url);
   if(!response.ok)throw new Error('Afbeeldingendatabase niet bereikbaar');
   const data=await response.json();
@@ -267,11 +267,22 @@ async function updateVehiclePhoto(){
     return;
   }
   img.dataset.matchStatus='model-match';
+  const info=chosen.page.imageinfo[0];
+  const meta=info.extmetadata||{};
+  const plain=(x)=>String(x?.value||'').replace(/<[^>]*>/g,' ').replace(/&amp;/g,'&').replace(/&#39;/g,"'").replace(/&quot;/g,'\"').replace(/\s+/g,' ').trim();
+  const author=plain(meta.Artist)||plain(meta.Credit)||'';
+  const license=plain(meta.LicenseShortName)||'';
+  const licenseUrl=plain(meta.LicenseUrl)||'';
+  const credit=[author,license].filter(Boolean).join(' · ');
   img.dataset.sourceTitle=chosen.page.title||'';
-  img.src=chosen.page.imageinfo[0].thumburl;
+  img.dataset.attribution=credit;
+  img.src=info.thumburl;
   img.onload=()=>{
     if(request!==vehiclePhotoRequest)return;
-    $('vehiclePhotoNote').textContent='Foto gezocht op merk, type en bouwjaar: '+(chosen.page.title||'Wikimedia Commons')+'. Dit is een passende modelafbeelding, geen bewijsfoto van de individuele auto.';
+    const source=(chosen.page.title||'Wikimedia Commons').replace(/^File:/i,'');
+    const creditText=credit?' Fotocredit: '+credit+'.':'';
+    const licenseText=licenseUrl?' Licentie: '+licenseUrl+'.':'';
+    $('vehiclePhotoNote').textContent='Voorbeeldfoto op basis van merk en model: '+source+'. Dit is een modelindicatie, geen foto van de individuele auto.'+creditText+licenseText;
     saveLastVehicle();
   };
   img.onerror=()=>{
