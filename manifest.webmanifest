@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "VVA Check – Vehicle Valuation Assistant",
+  "name": "VVA Check – Vehicle Verification Assistant",
   "short_name": "VVA Check",
-  "description": "Voertuiggegevens via kenteken of VIN, terugroepacties, marktprijzen en EV-check.",
+  "description": "Alles over jouw personenauto. Voertuiggegevens, veiligheid, historie, EV-informatie en autowaarde op basis van kenteken.",
   "lang": "nl",
   "dir": "ltr",
   "start_url": "./",
@@ -11,10 +11,28 @@
   "orientation": "portrait",
   "background_color": "#eaf2fc",
   "theme_color": "#0756a5",
-  "categories": ["automotive", "utilities"],
+  "categories": [
+    "automotive",
+    "utilities"
+  ],
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }
