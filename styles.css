@@ -1,6 +1,6 @@
 :root{--blue:#0876cf;--deep:#0452a5;--navy:#091d50;--pale:#eaf3ff;--line:#b8d1ef;--ink:#10234b;--green:#c8f2c5}
 *{box-sizing:border-box}body{margin:0;background:#eaf2fc;color:var(--ink);font:15px Arial,Helvetica,sans-serif}
-.hero{height:clamp(160px,20.25vw,305px);background:#9bd4fa url("hero.webp") center center/100% 100% no-repeat}
+.hero{height:clamp(160px,26.6vw,305px);background:#9bd4fa url("hero.webp") center center/100% 100% no-repeat}
 main{max-width:1500px;margin:0 auto;padding:10px 12px 25px}
 .panel{background:#fff;border:1px solid #b9d2f2;border-radius:17px;box-shadow:0 3px 8px #183e7030;overflow:hidden}
 .lookup{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:13px 18px;margin:0 0 14px;align-items:end}
@@ -123,7 +123,7 @@ textarea{min-height:75px}
 @media (display-mode:standalone){body{padding-bottom:env(safe-area-inset-bottom)}}
 
 /* --- Layout v2 --- */
-@media (max-width:700px){.hero{background-size:100% auto!important;background-repeat:no-repeat!important;background-position:center top!important;height:auto!important;min-height:0!important;aspect-ratio:1199/243}}
+@media (max-width:700px){.hero{background-size:100% auto!important;background-repeat:no-repeat!important;background-position:center top!important;height:auto!important;min-height:0!important;aspect-ratio:2172/578}}
 @media (pointer:coarse){button,select,input:not([type=checkbox]):not([type=radio]),.tab{min-height:44px}.panel button,.actions button{padding-top:10px;padding-bottom:10px}}
 .vgroup{border:1px solid #b8d1ef;border-radius:10px;margin:8px 0;background:#fff}
 .vgroup>summary{padding:12px 14px;font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:center;color:#0452a5}
