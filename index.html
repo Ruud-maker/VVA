@@ -155,7 +155,7 @@
   </div>
   <div class="result" style="margin:10px 0;padding:12px">
    <b>Zoek tankstations &amp; laadpunten in de buurt</b>
-   <small class="hint">GPS wordt automatisch opgevraagd wanneer je dit tabblad opent. Je browser vraagt hiervoor toestemming. Je kunt ook handmatig zoeken.</small>
+   <small class="hint">GPS wordt bij het openen van VVA Check opgevraagd. Je browser vraagt hiervoor toestemming. Je kunt ook handmatig zoeken.</small>
   </div>
   <div id="energyMap" style="display:none;width:100%;height:320px;border-radius:12px;overflow:hidden;margin:10px 0" aria-label="Kaart met laadpunten"></div>
   <div id="energyVehicleHint" class="hint">Voer eerst een kenteken of VIN in om brandstof en voertuigtype te herkennen.</div>
@@ -167,7 +167,7 @@
 <label for="energyFree">Beschikbaarheid (alleen laadpunten, live via NDW)</label><select id="energyFree"><option value="all">Alle</option><option value="free">Alleen met een vrije paal</option></select>
 <label for="energyGroup">Palen samenvoegen tot één locatie (zelfde exploitant)</label><select id="energyGroup"><option value="0">Niet samenvoegen</option><option value="100" selected>Binnen 100 m</option><option value="250">Binnen 250 m</option><option value="500">Binnen 500 m</option></select>
 </div>
-<div id="energyStatus" class="status" aria-live="polite">VVA probeert automatisch je locatie op te halen. Geef toestemming of vul een plaats of postcode in.</div>
+<div id="energyStatus" class="status" aria-live="polite">VVA vraagt bij het openen automatisch toestemming voor je locatie. Geef toestemming of vul een plaats of postcode in.</div>
   <div id="energyResults" style="display:grid;gap:8px;margin-top:10px"></div>
   <div id="chargingPriceSummary" class="result" style="margin-top:12px;display:none"></div>
   <div id="fuelPriceSummary" class="result" style="margin-top:12px;display:none"></div>
@@ -274,13 +274,6 @@
 </div></div>
 </section>
 <section class="tabpane" id="evcheck" role="tabpanel" aria-labelledby="tab-evcheck">
- <section class="panel card" id="volvoCard"><div class="cardhead">🔗 Mijn EX30 (alleen beheerder)</div><div class="cardbody">
-<details id="volvoDetails"><summary>Koppeling met Volvo openen</summary>
-<p class="hint">Toont de actuele lading en laadstatus van je eigen auto via de officiële API van Volvo. Alleen voor de eigenaar: er is een koppelcode nodig. Zonder die code is hier niets te zien.</p>
-<label for="volvoCode">Koppelcode</label><input id="volvoCode" type="password" autocomplete="off" placeholder="Wordt alleen op dit apparaat bewaard"/>
-<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><button type="button" id="volvoSaveCode">Opslaan</button><button type="button" class="secondary" id="volvoLink">🔗 Koppel met Volvo</button><button type="button" class="secondary" id="volvoRefresh">↻ Vernieuwen</button><button type="button" class="secondary" id="volvoUnlink">Ontkoppelen</button><button type="button" class="secondary" id="volvoForget">Koppelcode wissen</button></div>
-<div class="result" id="volvoStatus">Nog niet gecontroleerd.</div><div id="volvoData"></div>
-</details></div></section>
 <div class="panel card">
   <div class="cardhead">⚡ EV Check – batterij, actieradius &amp; gebruikskosten</div>
   <div class="cardbody">

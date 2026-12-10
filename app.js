@@ -2956,114 +2956,8 @@ function ndwGroupLocations(list){
 })();
 
 
-/* VVA volvo v1: koppeling met de eigen Volvo (alleen beheerder, via de Worker) */
-(function(){
- const BASE='https://vva-ai-kenteken.vangompelruud.workers.dev/volvo/',KEY='vvaAdminCode';
- const $=id=>document.getElementById(id);
- const getCode=()=>{try{return localStorage.getItem(KEY)||''}catch(e){return ''}};
- let linked=null,loaded=false,busy=false;
- const setStatus=h=>{const s=$('volvoStatus');if(s)s.innerHTML=h};
- async function call(path){
-  const c=getCode();
-  if(!c)return {status:0,data:{error:'Vul eerst de koppelcode in en tik op Opslaan.'}};
-  try{
-   const r=await fetch(BASE+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:c})});
-   return {status:r.status,data:await r.json().catch(()=>({}))};
-  }catch(e){return {status:0,data:{error:'De Worker is niet bereikbaar.'}}}
- }
- function explain(r){
-  if(r.status===401)return 'Onjuiste koppelcode. Voer hem opnieuw in.';
-  if(r.data&&r.data.relink)return 'Niet (meer) gekoppeld. Tik op “Koppel met Volvo”.';
-  return (r.data&&r.data.error)||'Er ging iets mis (HTTP '+r.status+').';
- }
- function pick(obj,re){
-  if(!obj||typeof obj!=='object')return null;
-  const k=Object.keys(obj).find(x=>re.test(x));if(!k)return null;
-  const v=obj[k];
-  if(v&&typeof v==='object'&&'value' in v)return {value:v.value,unit:v.unit||'',time:v.updatedAt||v.timestamp||''};
-  return {value:v,unit:'',time:''};
- }
- const T={IDLE:'Niet aan het laden',CHARGING:'Aan het laden',SCHEDULED:'Gepland',DONE:'Klaar met laden',ERROR:'Laadfout',DISCHARGING:'Ontladen',CONNECTED:'Aangesloten',DISCONNECTED:'Niet aangesloten',FAULT:'Storing'};
- const tr=v=>T[String(v).toUpperCase()]||String(v);
- const hhmm=t=>{const d=new Date(t);return isNaN(d)?'':d.toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'})};
- function render(resp){
-  let root=resp.data||{};
-  if(root.data&&typeof root.data==='object'&&!/batteryChargeLevel/i.test(Object.keys(root).join(' ')))root=root.data;
-  const bat=pick(root,/^batteryChargeLevel$/i),tgt=pick(root,/targetBatteryChargeLevel/i),st=pick(root,/^chargingStatus$/i),
-        con=pick(root,/chargingConnectionStatus|^connectionStatus$/i),rng=pick(root,/electricRange|distanceToEmpty/i),
-        eta=pick(root,/estimatedCharging(Time|Duration)/i),pow=pick(root,/^chargingPower$|chargerPowerStatus/i);
-  const out=[];
-  if(bat&&bat.value!=null)out.push('<div style="font-size:30px;font-weight:800">🔋 '+esc(String(bat.value))+'%</div>');
-  else out.push('<div class="hint">Geen accupercentage in het antwoord van Volvo.</div>');
-  const rows=[];
-  if(tgt&&tgt.value!=null)rows.push('Streefpercentage: <b>'+esc(String(tgt.value))+'%</b>');
-  if(st&&st.value!=null)rows.push('Laadstatus: <b>'+esc(tr(st.value))+'</b>');
-  if(con&&con.value!=null)rows.push('Kabel: <b>'+esc(tr(con.value))+'</b>');
-  if(pow&&pow.value!=null&&typeof pow.value==='number')rows.push('Laadvermogen: <b>'+esc(String(pow.value>100?Math.round(pow.value/100)/10:pow.value))+' kW</b>');
-  if(eta&&eta.value!=null)rows.push('Nog te laden: <b>ca. '+esc(String(eta.value))+' min</b>');
-  if(rng&&rng.value!=null)rows.push('Actieradius: <b>'+esc(String(rng.value))+' '+esc(rng.unit||'km')+'</b>');
-  if(rows.length)out.push('<div style="line-height:1.7">'+rows.join('<br>')+'</div>');
-  // laadkosten tot het streefpercentage, met de accucapaciteit en het tarief uit de app
-  const cap=n('rdwBatteryNet')||n('battery'),price=window.energyChargePrice&&window.energyChargePrice.perKwh;
-  const soc=bat?Number(bat.value):NaN,goal=tgt&&Number(tgt.value)>0?Number(tgt.value):80;
-  if(cap>0&&price>0&&Number.isFinite(soc)&&goal>soc){
-   const need=cap*(goal-soc)/100,grid=need*1.1;
-   out.push('<div class="result" style="margin-top:8px">Laden van '+soc+'% naar '+goal+'%: <b>'+nlNum(need,1)+' kWh</b> in de accu, ongeveer <b>'+money(grid*price)+'</b> bij € '+nlNum(price,2)+' per kWh (10% laadverlies aangenomen).</div>');
-  }else if(Number.isFinite(soc)&&goal>soc)out.push('<div class="hint" style="margin-top:8px">Voor de laadkosten heb ik de accucapaciteit (tabblad Voertuig) en een tarief nodig. Zoek eerst laadpunten bij Tankstations &amp; laadpunten.</div>');
-  out.push('<div style="margin-top:8px"><button type="button" class="secondary" id="volvoChargers">⛽ Laadpunten in de buurt</button></div>');
-  const upd=bat&&bat.time?hhmm(bat.time):hhmm(resp.fetchedAt);
-  out.push('<small class="hint" style="display:block;margin-top:6px">Bijgewerkt om '+esc(upd)+'. Gegevens komen van Volvo en kunnen enkele minuten achterlopen.</small>');
-  out.push('<details class="more"><summary>Technische info (Volvo)</summary><pre style="white-space:pre-wrap;word-break:break-all;font-size:11px">'+esc(JSON.stringify(root).slice(0,1800))+'</pre></details>');
-  $('volvoData').innerHTML=out.join('');
- }
- async function refresh(){
-  if(busy)return;busy=true;
-  try{
-   const st=await call('status');
-   if(st.status!==200){linked=null;setStatus(esc(explain(st)));$('volvoData').innerHTML='';return}
-   linked=!!st.data.linked;
-   if(!linked){setStatus('Nog niet gekoppeld. Tik op “Koppel met Volvo”.');$('volvoData').innerHTML='';return}
-   const r=await call('state');
-   if(r.status!==200){setStatus(esc(explain(r)));$('volvoData').innerHTML='';if(r.data&&r.data.relink)linked=false;return}
-   setStatus('Gekoppeld.');render(r.data);
-  }finally{busy=false}
- }
- const det=$('volvoDetails');if(!det)return;
- $('volvoSaveCode').addEventListener('click',()=>{
-  const v=($('volvoCode').value||'').trim();if(!v){setStatus('Vul de koppelcode in.');return}
-  try{localStorage.setItem(KEY,v)}catch(e){setStatus('Opslaan op dit apparaat lukt niet.');return}
-  $('volvoCode').value='';setStatus('Koppelcode opgeslagen op dit apparaat.');refresh();
- });
- $('volvoForget').addEventListener('click',()=>{try{localStorage.removeItem(KEY)}catch(e){console.debug('[VVA]',e)}linked=null;$('volvoData').innerHTML='';setStatus('Koppelcode van dit apparaat gewist.')});
- $('volvoRefresh').addEventListener('click',refresh);
- $('volvoLink').addEventListener('click',async()=>{
-  const r=await call('auth-url');
-  if(r.status===200&&r.data.url){setStatus('Je gaat naar Volvo om in te loggen. Vink “Onthoud mij” aan als dat wordt gevraagd.');location.href=r.data.url}
-  else setStatus(esc(explain(r)));
- });
- $('volvoUnlink').addEventListener('click',async()=>{
-  if(!window.confirm('Koppeling met Volvo verwijderen?'))return;
-  const r=await call('unlink');
-  if(r.status===200){linked=false;$('volvoData').innerHTML='';setStatus('Ontkoppeld.')}else setStatus(esc(explain(r)));
- });
- document.addEventListener('click',e=>{if(e.target&&e.target.id==='volvoChargers')showTab('energy',$('tab-energy'))});
- // terugkeer van Volvo
- try{
-  const p=new URLSearchParams(location.search).get('volvo');
-  if(p){
-   const msg={gekoppeld:'Gekoppeld met Volvo.',fout:'De koppeling is mislukt. Probeer het opnieuw.','niet-ingesteld':'De Volvo-koppeling is nog niet volledig ingesteld op de Worker.'}[p];
-   if(msg){showTab('evcheck',$('tab-evcheck'));det.open=true;setStatus(esc(msg));loaded=true;if(p==='gekoppeld')refresh()}
-   history.replaceState(null,'',location.pathname);
-  }
- }catch(e){console.debug('[VVA]',e)}
- setInterval(()=>{
-  const pane=$('evcheck');if(!pane||!pane.classList.contains('active')||!getCode())return;
-  if(!loaded){loaded=true;refresh();return}
-  if(linked&&det.open&&document.visibilityState==='visible'){tick=(typeof tick==='number'?tick:0)+1;if(tick%40===0)refresh()}
- },1500);
- let tick=0;
-})();
-
+/* Persoonlijke Volvo-accountkoppeling verwijderd. Verwijder eventueel eerder lokaal opgeslagen koppelcode. */
+try { localStorage.removeItem('vvaAdminCode'); } catch (e) { /* opslag kan geblokkeerd zijn */ }
 
 /* VVA parking v1: parkeerplekken in de buurt en "mijn auto geparkeerd" (alleen op dit apparaat) */
 (function(){
@@ -3171,3 +3065,13 @@ function ndwGroupLocations(list){
  $('parkResults').addEventListener('click',e=>{if(e.target&&e.target.id==='parkMore'){shown+=20;render()}});
  renderSaved();setInterval(()=>{const pane=$('parking');if(pane&&pane.classList.contains('active'))renderSaved()},30000);
 })();
+
+// Vraag bij het openen van VVA Check direct toestemming voor de locatie.
+// De browser bepaalt zelf of een toestemmingsvenster wordt getoond; GPS wordt
+// alleen gebruikt wanneer de gebruiker toestemming geeft.
+document.addEventListener('DOMContentLoaded',function(){
+ if(!energyPoint&&!energyGpsAttempted){
+  energyGpsAttempted=true;
+  useMyLocation(true);
+ }
+},{once:true});
