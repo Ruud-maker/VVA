@@ -106,23 +106,6 @@ function transferTaricCode(){
  if(status)status.textContent='De door jou gecontroleerde tariefgegevens zijn in het VVA-dossier vastgelegd. Controleer of de omschrijving, oorsprong, het recht, de aanvullende codes en maatregelen overeenkomen met de officiële EU-TARIC-raadpleging. De datum van vastlegging is '+new Date().toLocaleDateString('nl-NL')+'.';
 }
 
-async function openImport(btn){
- // Eenvoudige wachtwoordpoort voor de statische GitHub Pages-versie.
- let deviceOk=false;try{deviceOk=localStorage.getItem('vvaImportUnlockedDevice')==='yes'}catch(e){deviceOk=false}
- if(sessionStorage.getItem('vvaImportUnlocked')==='yes'||deviceOk){showTab('import',btn);return}
- const entered=window.prompt('Import & BPM is alleen toegankelijk voor de beheerder. Voer het beheerderswachtwoord in:');
- if(entered===null)return;
- try{
-  const bytes=new TextEncoder().encode(entered);
-  const digest=await crypto.subtle.digest('SHA-256',bytes);
-  const hash=Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,'0')).join('');
-  if(hash==='e57ac1f27fed2fbca1b5dd85737400d3318860f5133526d51658dd5536de984a'){
-   sessionStorage.setItem('vvaImportUnlocked','yes');
-   try{if(window.confirm('Wachtwoord correct. Dit apparaat onthouden, zodat je het hier niet opnieuw hoeft in te voeren?'))localStorage.setItem('vvaImportUnlockedDevice','yes')}catch(e){console.debug('[VVA]',e)}
-   showTab('import',btn);
-  }else{alert('Onjuist wachtwoord. Import & BPM blijft afgeschermd.');}
- }catch(e){alert('De wachtwoordcontrole werkt niet in deze browser. Open de website via HTTPS en probeer opnieuw.');}
-}
 function showTab(id,btn){document.querySelectorAll('.tabpane').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.tab').forEach(x=>{x.classList.remove('active');x.setAttribute('aria-selected','false');x.tabIndex=-1});$(id).classList.add('active');const t=btn||document.querySelector('.tab[aria-controls="'+id+'"]');if(t){t.classList.add('active');t.setAttribute('aria-selected','true');t.tabIndex=0}if(id==='energy'&&!energyPoint&&!energyGpsAttempted){energyGpsAttempted=true;useMyLocation(true)}}
 function set(id,value){if(value!==undefined&&value!==null&&value!=='')$(id).value=value}
 function dateValue(x){if(!x)return '';let s=String(x);if(/^\d{8}$/.test(s))return s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6,8);if(/^\d{4}-\d{2}-\d{2}/.test(s))return s.slice(0,10);return ''}
