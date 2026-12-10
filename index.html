@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="nl"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/>
 <meta content="#0756a5" name="theme-color"/>
-<link rel="stylesheet" href="styles.css"/><meta name="description" content="VVA Check – Vehicle Verification Assistant. Ontdek betrouwbare voertuiggegevens, APK, terugroepacties, historie, EV-informatie en autowaarde op basis van je kenteken."/>
+<link rel="stylesheet" href="styles.css"/><meta name="description" content="VVA Check: haal RDW-voertuiggegevens op via kenteken of VIN, controleer terugroepacties, bereken EV-kosten, zoek laadpunten met live beschikbaarheid en vind parkeerplekken."/>
 <meta property="og:type" content="website"/><meta property="og:locale" content="nl_NL"/>
-<meta property="og:title" content="VVA Check – Vehicle Verification Assistant"/>
-<meta property="og:description" content="Alles over jouw auto. Voertuiggegevens, veiligheid, historie, EV Check en waardering op basis van je kenteken."/>
+<meta property="og:title" content="VVA Check – Vehicle Valuation Assistant"/>
+<meta property="og:description" content="Voertuiggegevens, terugroepacties, APK, EV-check en laadpunten met live beschikbaarheid op basis van kenteken of VIN."/>
 <link rel="icon" type="image/png" href="icons/favicon-64.png"/>
 <link rel="preload" as="image" href="hero.webp"/>
 <link rel="manifest" href="manifest.webmanifest"/>
@@ -13,17 +13,12 @@
 <meta name="apple-mobile-web-app-title" content="VVA Check"/><meta name="apple-mobile-web-app-status-bar-style" content="default"/>
 <link rel="canonical" href="https://vvacheck.nl/"/>
 <meta name="google-adsense-account" content="ca-pub-8699350008843793"/>
-<title>VVA Check – Vehicle Verification Assistant</title>
+<title>VVA Check – Vehicle Valuation Assistant</title>
 
 </head><body>
 <header aria-label="VVA Check met uw Volvo EX30, Hollandse molen en zon" class="hero"></header>
-<section class="panel" style="margin:14px 0;padding:18px;text-align:center">
- <p class="hint" style="margin:0 0 5px;font-weight:700;letter-spacing:.08em">VVA CHECK · VEHICLE VERIFICATION ASSISTANT</p>
- <h1 style="font-size:clamp(25px,5vw,36px);margin:4px 0 8px">Alles over jouw auto.</h1>
- <p style="font-size:16px;margin:0">Met één kenteken. Ontdek voertuiggegevens, veiligheid, historie, EV-informatie en waarde.</p>
-</section>
 <main>
-<noscript><section class="panel" style="padding:16px"><h1 style="font-size:22px;margin:0 0 8px">VVA Check – Vehicle Verification Assistant</h1><p>Haal RDW-gegevens op via kenteken of VIN, controleer terugroepacties en APK, zoek laadpunten met live beschikbaarheid en vergelijk de kosten van een elektrische auto met benzine. Voor de rekentools is JavaScript nodig; zet dat aan in je browser. Lees ondertussen onze uitleg over <a href="apk-uitleg.html">APK</a>, <a href="terugroepacties.html">terugroepacties</a> en <a href="ev-batterij-check.html">EV-batterij</a>.</p></section></noscript>
+<noscript><section class="panel" style="padding:16px"><h1 style="font-size:22px;margin:0 0 8px">VVA Check – voertuigen controleren en waarderen</h1><p>Haal RDW-gegevens op via kenteken of VIN, controleer terugroepacties en APK, zoek laadpunten met live beschikbaarheid en vergelijk de kosten van een elektrische auto met benzine. Voor de rekentools is JavaScript nodig; zet dat aan in je browser. Lees ondertussen onze uitleg: <a href="bpm-uitleg.html">BPM</a>, <a href="apk-uitleg.html">APK</a>, <a href="terugroepacties.html">terugroepacties</a> en <a href="ev-batterij-check.html">EV-batterij</a>.</p></section></noscript>
 <section class="panel lookup">
 <div class="lookupgroup"><div><label for="plate">🚘 Kenteken (NL)</label><div class="nl-plate" aria-label="Nederlands geel kenteken"><div class="nl-plate-eu"><span class="nl-eu-stars">✦</span><span class="nl-eu-country">NL</span></div><input autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" id="plate" maxlength="8" placeholder="XX-123-X" aria-label="Vul Nederlands kenteken in"/></div></div><button onclick="lookupRDW()">⌕ RDW-gegevens opvragen</button></div>
 <div class="lookupgroup plate-photo-actions" style="grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
@@ -53,7 +48,7 @@
 
 
 <nav class="tabs" role="tablist" aria-label="Onderdelen van VVA Check">
-<button type="button" class="tab active" role="tab" id="tab-vehicle" aria-controls="vehicle" aria-selected="true" tabindex="0" onclick="showTab('vehicle',this)">🚘 Voertuiggegevens</button><button type="button" class="tab" role="tab" id="tab-energy" aria-controls="energy" aria-selected="false" tabindex="-1" onclick="showTab('energy',this)">⛽ Tankstations &amp; laadpunten</button><button type="button" class="tab" role="tab" id="tab-parking" aria-controls="parking" aria-selected="false" tabindex="-1" onclick="showTab('parking',this)">🅿️ Parkeren</button><button type="button" class="tab" role="tab" id="tab-evcheck" aria-controls="evcheck" aria-selected="false" tabindex="-1" onclick="showTab('evcheck',this)">⚡ EV Check</button><button type="button" class="tab" role="tab" id="tab-valuation" aria-controls="valuation" aria-selected="false" tabindex="-1" onclick="showTab('valuation',this)">€ Autowaarde</button><button type="button" class="tab" role="tab" id="tab-dossier" aria-controls="dossier" aria-selected="false" tabindex="-1" onclick="showTab('dossier',this)">▱ Dossierbeheer</button>
+<button type="button" class="tab active" role="tab" id="tab-vehicle" aria-controls="vehicle" aria-selected="true" tabindex="0" onclick="showTab('vehicle',this)">🚘 Voertuig</button><button type="button" class="tab" role="tab" id="tab-energy" aria-controls="energy" aria-selected="false" tabindex="-1" onclick="showTab('energy',this)">⛽ Tankstations &amp; laadpunten</button><button type="button" class="tab" role="tab" id="tab-parking" aria-controls="parking" aria-selected="false" tabindex="-1" onclick="showTab('parking',this)">🅿️ Parkeren</button><button type="button" class="tab" role="tab" id="tab-evcheck" aria-controls="evcheck" aria-selected="false" tabindex="-1" onclick="showTab('evcheck',this)">⚡ EV Check</button><button type="button" class="tab" role="tab" id="tab-import" aria-controls="import" aria-selected="false" tabindex="-1" data-gated="1" onclick="openImport(this)">🔒 Import &amp; BPM</button><button type="button" class="tab" role="tab" id="tab-valuation" aria-controls="valuation" aria-selected="false" tabindex="-1" onclick="showTab('valuation',this)">€ Waardering</button><button type="button" class="tab" role="tab" id="tab-dossier" aria-controls="dossier" aria-selected="false" tabindex="-1" onclick="showTab('dossier',this)">▱ Dossierbeheer</button>
 </nav>
 <section class="tabpane active" id="vehicle" role="tabpanel" aria-labelledby="tab-vehicle">
 <div id="vehiclePhotoPanel" class="panel" style="margin-bottom:14px;display:none">
@@ -96,6 +91,7 @@
 <label for="euroCategory">Europese voertuigcategorie</label><input id="euroCategory"/>
 <label for="vehicleType">Type / uitvoering</label><input id="vehicleType"/>
 <label for="regDate">Datum laatste tenaamstelling</label><input id="regDate" type="date"/>
+<label for="importStatus">Importindicatie (afgeleid uit RDW-datums)</label><input id="importStatus" readonly placeholder="Wordt automatisch bepaald"/>
 <label for="apkStatus">APK-status (afgeleid uit vervaldatum)</label><input id="apkStatus" readonly placeholder="Wordt automatisch bepaald"/>
 
 
@@ -178,6 +174,84 @@
 <p class="hint">Gratis prijsinformatie: laadpaalprijzen via Paalprijs op basis van openbare NDW-gegevens; brandstofprijzen via CBS/Travelcard. CBS publiceert een landelijk gewogen gemiddelde per dag (wekelijks bijgewerkt), geen actuele prijs per afzonderlijk tankstation. Bij laadpunten tonen we de laagste aanbieder-mediaan in de plaats als indicatie; dit is niet het gegarandeerde tarief van die specifieke paal. Tarieven kunnen afwijken van je laadpas of pomp.</p>
  </div>
 </section></section>
+
+<section class="tabpane" id="import" role="tabpanel" aria-labelledby="tab-import">
+<div style="text-align:right;margin-bottom:6px"><button type="button" class="secondary" id="importLock" style="padding:6px 12px">🔒 Op dit apparaat vergrendelen</button></div>
+<p class="hint import-intro">Eén overzicht voor de voorbereiding van de import van een personenauto. Vul alleen de gegevens in die op jouw situatie van toepassing zijn. VVA geeft indicaties; controleer bedragen en voorwaarden altijd bij de officiële instanties of een specialist.</p>
+<div class="result" id="importCar"></div>
+
+<div class="import-layout">
+ <section class="panel card">
+  <div class="cardhead">1. Herkomst &amp; importkosten</div>
+  <div class="cardbody">
+   <p class="hint">Begin met de herkomst en de kosten. Voor een auto uit de EU is doorgaans geen invoerrecht verschuldigd. Bij invoer van buiten de EU kunnen invoerrecht en invoer-btw van toepassing zijn.</p>
+   <div class="formgrid">
+    <div><label for="importOrigin">Herkomst voertuig</label><select id="importOrigin"><option value="eu">EU</option><option value="non-eu">Buiten EU</option></select></div>
+    <div><label for="importPrice">Aankoopprijs (€)</label><input id="importPrice" min="0" step=".01" type="number" placeholder="0,00"/></div>
+    <div><label for="freight">Transport tot EU-grens (€)</label><input id="freight" min="0" step=".01" type="number" value="0"/></div>
+    <div><label for="importDuty">Invoerrecht (%)</label><input id="importDuty" min="0" step=".01" type="number" placeholder="Controleer TARIC"/></div>
+    <div><label for="vatRate">Invoer-btw (%)</label><input id="vatRate" min="0" step=".01" type="number" value="21"/></div>
+    <div><label for="otherCosts">Overige invoerkosten (€)</label><input id="otherCosts" min="0" step=".01" type="number" value="0"/></div>
+    <div><label for="inland">Transport binnen EU (€)</label><input id="inland" min="0" step=".01" type="number" value="0"/></div>
+    <div><label for="rdwCosts">RDW / keuring (€)</label><input id="rdwCosts" min="0" step=".01" type="number" value="0"/></div>
+   </div>
+   <div class="actions"><button onclick="calcImport()">Bereken importindicatie</button></div>
+   <div class="result" id="importResult">Vul de aankoopprijs en toepasselijke kosten in.</div>
+   <p class="hint">Let op: dit is een vereenvoudigde rekentool en geen officiële douanewaardebepaling. De wettelijke douane- en btw-grondslag kan afwijken. Controleer onder meer transactiewaarde, bijkomende kosten, oorsprong, preferentie, vrijstellingen en bijzondere regelingen.</p>
+  </div>
+ </section>
+
+ <section class="panel card">
+  <div class="cardhead">2. BPM berekenen</div>
+  <div class="cardbody">
+   <p class="hint">Gebruik de bruto BPM en de onderbouwde afschrijving voor een eerste indicatie van de resterende BPM.</p>
+   <div class="formgrid">
+    <div><label for="grossBpm">Bruto BPM (€)</label><input id="grossBpm" min="0" step=".01" type="number" placeholder="0,00"/></div>
+    <div><label for="depreciation">Afschrijving (%)</label><input id="depreciation" min="0" max="100" step=".01" type="number" placeholder="Bijv. 65"/></div>
+    <div class="wide"><label for="bpmMethod">Methode / onderbouwing</label><select id="bpmMethod"><option>Koerslijst</option><option>Taxatierapport</option><option>Forfaitaire tabel</option><option>Anders / nader te onderbouwen</option></select></div>
+    <div><label for="grossBpmRdw">Bruto BPM volgens RDW (€)</label><input id="grossBpmRdw" type="number" placeholder="Indien beschikbaar"/></div>
+    <div hidden><input id="netBpm" type="text" readonly/></div>
+   </div>
+   <div class="actions"><button onclick="calcBpmFromImport()">Bereken BPM-indicatie</button></div>
+   <div class="result" id="bpmDetail">Vul bruto BPM en afschrijving in en bereken de indicatie.</div>
+   <p class="hint">De uitkomst is geen BPM-aangifte. Controleer altijd het juiste historische tarief, de CO₂-waarde en meetmethode, datum eerste toelating en de toegestane afschrijvingsmethode. Een taxatierapport moet aan de actuele voorwaarden voldoen.</p>
+  </div>
+ </section>
+
+ <section class="panel card" id="importTotalCard"><div class="cardhead">Totaal in Nederland (indicatie)</div><div class="cardbody"><div class="result" id="importTotal">Vul de aankoopprijs in bij stap 1.</div><div class="formgrid" style="margin-top:10px"><div class="wide"><label for="mrbQuarter">Wegenbelasting per kwartaal (€), optioneel</label><input id="mrbQuarter" type="number" min="0" step=".01" placeholder="Bijv. 73,00"/></div></div><div class="result" id="mrbYear" style="margin-top:8px"></div><p class="hint" id="mrbHint"></p><p><a class="btn secondary" href="https://www.belastingdienst.nl/mrb-berekenen" target="_blank" rel="noopener">Bereken wegenbelasting bij de Belastingdienst</a> <a href="wegenbelasting-uitleg.html">Uitleg over wegenbelasting</a></p>
+<p class="hint">Telt de kosten uit stap 1 en de resterende BPM uit stap 2 bij elkaar op. Dit is geen offerte en geen aangifte.</p></div></section>
+<section class="panel card">
+  <div class="cardhead">3. Goederencode, oorsprong &amp; invoerrecht</div>
+  <div class="cardbody">
+   <p class="hint">Leg de gecontroleerde tariefgegevens op één plek vast. Gebruik het officiële Gebruikstarief voor de indeling, het toepasselijke recht en eventuele maatregelen.</p>
+   <div class="formgrid">
+    <div class="wide"><label for="taricCode">Goederencode (HS / GN / TARIC)</label><input autocomplete="off" id="taricCode" placeholder="Plak de gecontroleerde code"/></div>
+    <div><label for="originCountry">Land van oorsprong</label><input id="originCountry" placeholder="Bijv. Japan"/></div>
+    <div><label for="origin">Oorsprong / preferentie</label><select id="origin"><option value="">Selecteer</option><option>EU</option><option>Niet-preferentiële oorsprong</option><option>Preferentiële oorsprong</option><option>Onbekend / te controleren</option></select></div>
+    <div class="wide"><label for="goodsDescription">Officiële goederenomschrijving</label><input id="goodsDescription" placeholder="Omschrijving uit Gebruikstarief"/></div>
+    <div><label for="dutyRate">Invoerrecht (%)</label><input id="dutyRate" min="0" step=".01" type="number" placeholder="Controleer tarief"/></div>
+    <div><label for="proof">Preferentieel bewijs</label><input id="proof" placeholder="Bijv. EUR.1 / oorsprongsverklaring"/></div>
+    <div><label for="taricChecked">Datum tariefcontrole</label><input id="taricChecked" type="date"/></div>
+    <div><label for="additionalCode">Aanvullende code</label><input id="additionalCode" placeholder="Indien van toepassing"/></div>
+    <div class="wide"><label for="measures">Maatregelen / opmerkingen</label><textarea id="measures" rows="3" placeholder="Bijv. vergunning, antidumping, documentcode of geen aanvullende maatregel"></textarea></div>
+   </div>
+   <div class="actions">
+    <button class="secondary" onclick="openOfficialTariff()">🔎 Zoek code in officiële EU-TARIC</button>
+    <a class="btn secondary" href="https://tarief.douane.nl/" rel="noopener" target="_blank">Nederlands Gebruikstarief</a>
+    <button onclick="transferTaricCode()">Gegevens vastleggen in dossier</button>
+   </div>
+   <div class="result" id="taricTransferStatus">Vul een HS-, GN- of TARIC-code in en open de officiële EU-raadpleging. VVA kopieert de code voor je; controleer daar het actuele recht, de oorsprong en de maatregelen en leg de gecontroleerde uitkomst daarna hier vast.</div>
+   <p class="hint">Bron: Europese Commissie – TARIC. De EU publiceert ook gratis ruwe TARIC-data (Excel). De live raadpleging wordt dagelijks bijgewerkt. VVA haalt de uitkomst niet zelfstandig uit de EU-site; controleer de actuele maatregel en geldigheidsdatum altijd in de officiële bron.</p>
+  </div>
+ </section>
+</div>
+
+<!-- Legacy field IDs retained invisibly so existing dossier/export code remains compatible. -->
+<div hidden aria-hidden="true">
+ <input id="purchase"/><input id="bpmGross2"/><input id="taricCodeFull"/><input id="taricDescription"/>
+ <input id="taricRate"/><input id="taricMeasures"/><input id="taricCheckedLegacy"/>
+</div>
+</section>
 
 <section class="tabpane" id="parking" role="tabpanel" aria-labelledby="tab-parking">
 <div class="panel card"><div class="cardhead">🚗 Mijn auto geparkeerd</div><div class="cardbody">
@@ -301,9 +375,9 @@
 </div></div></section>
 <section class="panel footer"><div class="actions"><button class="secondary" onclick="window.print()">▤ PDF rapport</button><button class="secondary" onclick="exportCSV()">▦ Excel / CSV export</button><button class="secondary" onclick="exportJSON()">CSV / JSON</button><button class="secondary" onclick="window.print()">▣ Printen</button><button class="secondary" onclick="showTab('dossier',document.querySelectorAll('.tab')[4])">◉ Voorbeeld rapport</button></div><div class="rvg">rvg</div></section>
 <p class="hint" style="text-align:center"><a href="over-ons.html">Over ons</a> · <a href="contact.html">Contact</a> · <a href="privacy.html">Privacy</a></p>
-<p class="hint" style="text-align:center">VVA Check – Vehicle Verification Assistant · Alles over jouw auto. Met één kenteken.</p>
+<p class="hint" style="text-align:center">VVA Check – Vehicle Valuation Assistant · Altijd een goed inzicht in uw voertuig</p>
 <p style="text-align:center;margin:10px 0"><button type="button" class="secondary" id="installApp" hidden>📲 Installeer als app</button><span class="hint" id="iosInstallHint" hidden>Installeren op iPhone of iPad: tik op Deel en kies “Zet op beginscherm”.</span></p>
-<section class="panel" style="padding:14px 16px;margin-top:10px"><b>Handige uitleg</b><ul class="hint" style="margin:6px 0 0"><li><a href="apk-uitleg.html">APK uitgelegd: wanneer is keuren verplicht?</a></li><li><a href="terugroepacties.html">Terugroepacties: zo check je een auto</a></li><li><a href="ev-batterij-check.html">EV-batterij check: capaciteit, SoH en actieradius</a></li><li><a href="occasion-controleren.html">Occasion kopen: zo controleer je de auto met een kenteken</a></li><li><a href="laadkosten-uitleg.html">Laadkosten van een elektrische auto: thuis, openbaar en snelladen</a></li><li><a href="wegenbelasting-uitleg.html">Wegenbelasting (motorrijtuigenbelasting): wat bepaalt wat je betaalt?</a></li></ul></section>
+<section class="panel" style="padding:14px 16px;margin-top:10px"><b>Handige uitleg</b><ul class="hint" style="margin:6px 0 0"><li><a href="bpm-uitleg.html">BPM uitgelegd: wat is het en hoe wordt het berekend?</a></li><li><a href="apk-uitleg.html">APK uitgelegd: wanneer is keuren verplicht?</a></li><li><a href="terugroepacties.html">Terugroepacties: zo check je een auto</a></li><li><a href="ev-batterij-check.html">EV-batterij check: capaciteit, SoH en actieradius</a></li><li><a href="occasion-controleren.html">Occasion kopen: zo controleer je de auto met een kenteken</a></li><li><a href="laadkosten-uitleg.html">Laadkosten van een elektrische auto: thuis, openbaar en snelladen</a></li><li><a href="wegenbelasting-uitleg.html">Wegenbelasting (motorrijtuigenbelasting): wat bepaalt wat je betaalt?</a></li></ul></section>
 <details class="panel privacy" id="privacy" style="padding:12px 16px;margin-top:10px">
 <summary><b>Privacy</b></summary>
 <ul class="hint">
