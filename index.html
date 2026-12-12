@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="nl"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/>
 <meta content="#0756a5" name="theme-color"/>
-<link rel="stylesheet" href="styles.css"/><meta name="description" content="VVA Check: haal RDW-voertuiggegevens op via kenteken of VIN, controleer terugroepacties, bereken EV-kosten, zoek laadpunten met live beschikbaarheid en vind parkeerplekken."/>
+<link rel="stylesheet" href="styles.css"/><meta name="description" content="VVA Check: haal RDW-voertuiggegevens op met een kenteken, controleer terugroepacties, bereken EV-kosten, zoek laadpunten met live beschikbaarheid en vind parkeerplekken."/>
 <meta property="og:type" content="website"/><meta property="og:locale" content="nl_NL"/>
 <meta property="og:title" content="VVA Check – Vehicle Verification Assistant"/>
-<meta property="og:description" content="Voertuiggegevens, terugroepacties, APK, EV-check en laadpunten met live beschikbaarheid op basis van kenteken of VIN."/>
+<meta property="og:description" content="Voertuiggegevens, terugroepacties, APK, EV-check en laadpunten met live beschikbaarheid op basis van een kenteken."/>
 <link rel="icon" type="image/png" href="icons/favicon-64.png"/>
 <link rel="preload" as="image" href="hero.webp"/>
 <link rel="manifest" href="manifest.webmanifest"/>
@@ -18,7 +18,7 @@
 </head><body>
 <header aria-label="VVA Check – Vehicle Verification Assistant, met Nederlandse molen, zon en Volvo EX30" class="hero"></header>
 <main>
-<noscript><section class="panel" style="padding:16px"><h1 style="font-size:22px;margin:0 0 8px">VVA Check – Vehicle Verification Assistant</h1><p>Haal RDW-gegevens op via kenteken of VIN, controleer terugroepacties en APK, zoek laadpunten met live beschikbaarheid, vind parkeerplekken en vergelijk de kosten van een elektrische auto met benzine. Voor de rekentools is JavaScript nodig; zet dat aan in je browser. Lees ondertussen onze uitleg: <a href="apk-uitleg.html">APK</a>, <a href="terugroepacties.html">terugroepacties</a> en <a href="ev-batterij-check.html">EV-batterij</a>.</p></section></noscript>
+<noscript><section class="panel" style="padding:16px"><h1 style="font-size:22px;margin:0 0 8px">VVA Check – Vehicle Verification Assistant</h1><p>Haal RDW-gegevens op met een kenteken, controleer terugroepacties en APK, zoek laadpunten met live beschikbaarheid, vind parkeerplekken en vergelijk de kosten van een elektrische auto met benzine. Voor de rekentools is JavaScript nodig; zet dat aan in je browser. Lees ondertussen onze uitleg: <a href="apk-uitleg.html">APK</a>, <a href="terugroepacties.html">terugroepacties</a> en <a href="ev-batterij-check.html">EV-batterij</a>.</p></section></noscript>
 <section class="panel intro" style="padding:12px 16px;margin-bottom:10px"><h1 style="font-size:20px;margin:0 0 4px">Controleer een auto met alleen het kenteken</h1><p class="hint" style="margin:0">Zie direct APK, terugroepacties en de gegevens van de RDW. Bij een elektrische auto reken je ook de laadkosten uit en vind je laadpunten met live beschikbaarheid.</p></section>
 <section class="panel lookup">
 <div class="lookupgroup"><div><label for="plate">🚘 Kenteken (NL)</label><div class="nl-plate" aria-label="Nederlands geel kenteken"><div class="nl-plate-eu"><span class="nl-eu-stars">✦</span><span class="nl-eu-country">NL</span></div><input autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" id="plate" maxlength="8" placeholder="XX-123-X" aria-label="Vul Nederlands kenteken in"/></div></div><button onclick="lookupRDW()">⌕ RDW-gegevens opvragen</button></div>
@@ -38,7 +38,6 @@
   <button type="button" class="secondary" onclick="closePlatePhotoPanel()">Annuleren</button>
  </div>
 </div>
-<div class="lookupgroup"><div><label for="vin">▥ VIN / Chassisnummer</label><input id="vin" placeholder="17 tekens (VIN)"/></div><button type="button" onclick="checkVIN()">✓ VIN-gegevens ophalen</button></div>
 <div class="status" id="status" style="grid-column:1/-1">Vul een kenteken in om RDW-voertuiggegevens op te halen.</div>
 </section>
 <section class="panel" id="vehicleHistoryPanel" style="margin:0 0 14px;padding:14px;display:none">
@@ -159,7 +158,7 @@
    <small class="hint">Tik op “Gebruik mijn GPS-locatie”; je browser vraagt dan om toestemming. Je kunt ook handmatig zoeken.</small>
   </div>
   <div id="energyMap" style="display:none;width:100%;height:320px;border-radius:12px;overflow:hidden;margin:10px 0" aria-label="Kaart met laadpunten"></div>
-  <div id="energyVehicleHint" class="hint">Voer eerst een kenteken of VIN in om brandstof en voertuigtype te herkennen.</div>
+  <div id="energyVehicleHint" class="hint">Voer eerst een kenteken in om brandstof en voertuigtype te herkennen.</div>
   <div id="energyFilters" class="result" style="margin:10px 0;padding:12px;display:grid;gap:6px">
 <b>Filters</b>
 <label for="energyRadius">Zoekstraal</label><select id="energyRadius"><option value="5">5 km</option><option value="10" selected>10 km</option><option value="25">25 km</option></select>
@@ -185,13 +184,14 @@
 <div class="result" id="parkSaved">Nog geen locatie bewaard.</div>
 </div></div>
 <div class="panel card"><div class="cardhead">🅿️ Parkeerplekken in de buurt</div><div class="cardbody">
-<p class="hint">Parkeergarages en parkeerterreinen uit OpenStreetMap. De gegevens zijn niet overal compleet en er is geen live bezetting.</p>
+<p class="hint">Parkeergarages en parkeerterreinen uit OpenStreetMap, met laadpunten (live via NDW) en een indicatie van de prijs per kWh. Geen live bezetting; de gegevens zijn niet overal compleet.</p>
 <div style="margin:8px 0"><button type="button" class="secondary" id="parkGps">◎ Gebruik mijn GPS-locatie</button></div>
 <label for="parkPlace">Of een plaats of postcode</label><input id="parkPlace" type="text" placeholder="Bijv. Roosendaal of 4701AB"/>
 <div style="margin:8px 0"><button type="button" class="secondary" id="parkPlaceGo">Zoeken</button></div>
 <label for="parkRadius">Zoekstraal</label><select id="parkRadius"><option value="500">500 m</option><option value="1000" selected>1 km</option><option value="2000">2 km</option><option value="5000">5 km</option></select>
 <label for="parkFee">Kosten</label><select id="parkFee"><option value="all">Alle</option><option value="free">Alleen gratis</option><option value="paid">Alleen betaald</option></select>
 <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="parkStreet" style="width:auto"/> Ook straatparkeren tonen</label>
+<label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="parkEv" style="width:auto"/> Alleen plekken met een laadpunt (bij de parkeerplek)</label>
 <div class="result" id="parkStatus" style="margin-top:8px">Kies een locatie om te zoeken.</div>
 <div id="parkResults"></div>
 </div></div>
@@ -236,7 +236,7 @@
      <label for="evMeasuredKwh">Gemeten resterende capaciteit (kWh)</label><input id="evMeasuredKwh" type="number" min="0" step="0.1" placeholder="Uit batterijdiagnose">
      <label for="evSoh">Batterijgezondheid SOH (%)</label><input id="evSoh" type="number" min="0" max="100" step="0.1" placeholder="Handmatig gemeten / gerapporteerd">
      <label for="evTestDate">Datum batterijcontrole</label><input id="evTestDate" type="date">
-     <label for="evTestSource">Bron batterijgegevens</label><select id="evTestSource"><option value="">Selecteer bron</option><option>Diagnoserapport</option><option>RDW Open Data</option><option>OpenEV Data – modelspecificaties</option><option>EV Database – modelspecificaties</option><option>VIN-decoder (NHTSA)</option><option>Dealer / fabrikant</option><option>Eigen meting</option><option>Opgegeven door verkoper</option><option>Anders / onbekend</option></select>
+     <label for="evTestSource">Bron batterijgegevens</label><select id="evTestSource"><option value="">Selecteer bron</option><option>Diagnoserapport</option><option>RDW Open Data</option><option>OpenEV Data – modelspecificaties</option><option>EV Database – modelspecificaties</option><option>Dealer / fabrikant</option><option>Eigen meting</option><option>Opgegeven door verkoper</option><option>Anders / onbekend</option></select>
      <label for="evTestMethod">Testmethode / apparatuur</label><input id="evTestMethod" placeholder="Bijv. onafhankelijke SoH-test / OBD-diagnose">
      <label for="evTester">Testbedrijf / uitvoerder</label><input id="evTester" placeholder="Naam testbedrijf of dealer">
      <label for="evCellMin">Laagste celspanning (V)</label><input id="evCellMin" type="number" min="0" step="0.001" placeholder="Uit diagnoserapport">
@@ -300,7 +300,7 @@
  </div>
 </section>
 <section class="tabpane" id="dossier" role="tabpanel" aria-labelledby="tab-dossier"><div class="panel card"><div class="cardhead">Dossierbeheer &amp; export</div><div class="cardbody">
-<p class="hint">Dossiers worden lokaal in deze browser bewaard. Exporteer regelmatig een back-up. Dossiers worden door VVA niet op een server bewaard. Zoekopdrachten (kenteken, VIN, locatie) en kentekenfoto’s worden wel naar externe diensten gestuurd; zie “Privacy” onderaan de pagina.</p>
+<p class="hint">Dossiers worden lokaal in deze browser bewaard. Exporteer regelmatig een back-up. Dossiers worden door VVA niet op een server bewaard. Zoekopdrachten (kenteken, locatie) en kentekenfoto’s worden wel naar externe diensten gestuurd; zie “Privacy” onderaan de pagina.</p>
 <div class="actions"><button onclick="saveRecord()">Huidig dossier opslaan</button><button class="secondary" onclick="exportCSV()">CSV export</button><button class="secondary" onclick="exportJSON()">JSON export</button><button class="secondary" onclick="window.print()">Print / PDF</button><button class="secondary" onclick="newRecord()">Nieuw dossier</button></div><h3>Opgeslagen dossiers</h3><div id="records">Nog geen dossiers opgeslagen.</div>
 </div></div></section>
 <section class="panel footer"><div class="actions"><button class="secondary" onclick="window.print()">▤ PDF rapport</button><button class="secondary" onclick="exportCSV()">▦ Excel / CSV export</button><button class="secondary" onclick="exportJSON()">CSV / JSON</button><button class="secondary" onclick="window.print()">▣ Printen</button><button class="secondary" onclick="showTab('dossier',document.querySelectorAll('.tab')[4])">◉ Voorbeeld rapport</button></div><div class="rvg">© RVG</div></section>
@@ -313,7 +313,7 @@
 <summary><b>Privacy</b></summary>
 <ul class="hint">
 <li><b>Lokaal opgeslagen:</b> dossiers, recent opgezochte voertuigen en instellingen blijven in je eigen browser (localStorage). VVA bewaart ze niet op een server. Zie de <a href="privacy.html">volledige privacyverklaring</a>.</li>
-<li><b>Opzoekingen:</b> een kenteken of VIN wordt verstuurd naar de RDW (via de VVA-proxy) en NHTSA. Een plaatsnaam of locatie gaat naar OpenStreetMap (Nominatim en Overpass). Prijzen worden opgehaald bij Paalprijs en CBS, laadpuntdata bij NDW (rechtstreeks of via de VVA-proxy). Ontbrekende adressen vult VVA aan via PDOK (Kadaster) met de coördinaten van een laadpunt of tankstation.</li>
+<li><b>Opzoekingen:</b> een kenteken wordt verstuurd naar de RDW (via de VVA-proxy). Een plaatsnaam of locatie gaat naar OpenStreetMap (Nominatim en Overpass). Prijzen worden opgehaald bij Paalprijs en CBS, laadpuntdata bij NDW (rechtstreeks of via de VVA-proxy). Ontbrekende adressen vult VVA aan via PDOK (Kadaster) met de coördinaten van een laadpunt of tankstation.</li>
 <li><b>Kentekenfoto:</b> alleen als je zelf een foto maakt of kiest, wordt die verstuurd naar de VVA AI-koppeling en vandaar naar OpenAI om het kenteken te lezen.</li>
 <li><b>Advertenties:</b> Google AdSense wordt pas geladen nadat je toestemming geeft. <button type="button" class="secondary" id="cookieSettings" style="padding:4px 10px">Privacy- en cookie-instellingen</button></li>
 </ul>

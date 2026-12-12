@@ -1,7 +1,7 @@
 /* VVA Check service worker.
    Verhoog VERSION bij elke wijziging aan index.html, app.js, styles.css, consent.js of pwa.js,
    zodat gebruikers de nieuwe versie krijgen. */
-const VERSION = 'v33';
+const VERSION = 'v34';
 const CACHE = 'vva-check-' + VERSION;
 
 // Moet allemaal bestaan, anders mislukt de installatie.
@@ -36,7 +36,7 @@ self.addEventListener('message', event => {
 
 self.addEventListener('fetch', event => {
   const req = event.request;
-  // Alleen GET van dezelfde herkomst. API's (RDW, Worker, OSM, NHTSA, ...) en advertenties gaan altijd rechtstreeks naar het netwerk.
+  // Alleen GET van dezelfde herkomst. API's (RDW, Worker, OSM, ...) en advertenties gaan altijd rechtstreeks naar het netwerk.
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;

@@ -9,7 +9,7 @@ function readStore(key, fallback){
   return v;
  }catch(e){ return fallback; }
 }
-const ids=['plate','vin','make','model','first','km','category','body','color','fuel','power','epower','battery','range','mass','catalogue','apk','co2','emission','nlfirst','seats','doors','cylinders','displacement','massEmpty','maxMass','towBraked','towUnbraked','length','width','height','wheelbase','euroCategory','vehicleType','regDate','ownersPrivate','ownersBusiness','ownersTotal','fuelCombined','fuelCity','fuelOutside','co2Weighted','emissionCode','electricPower','hybridClass','odometerJudgement','odometerYear','importStatus','apkStatus','rdwsource','recallsData','valuationPlate','valuationMileage','valuationConsumerPrice','dayValue','tradeValue','valuationDate','valuationSource','valuationNotes','evPlate','evMileage','evMotorPower','evGrossKwh','evReferenceKwh','evMeasuredKwh','evSoh','evWltp','evRealRange','evConsumption','evAcPower','evDcPower','evTestDate','evTestSource','evNotes','evElectricityPrice','evAnnualKm','evPetrolConsumption','evPetrolPrice','evTestMethod','evTester','evCellMin','evCellMax','evBatteryTemp','evFaultCodes','evReportReference'];
+const ids=['plate','make','model','first','km','category','body','color','fuel','power','epower','battery','range','mass','catalogue','apk','co2','emission','nlfirst','seats','doors','cylinders','displacement','massEmpty','maxMass','towBraked','towUnbraked','length','width','height','wheelbase','euroCategory','vehicleType','regDate','ownersPrivate','ownersBusiness','ownersTotal','fuelCombined','fuelCity','fuelOutside','co2Weighted','emissionCode','electricPower','hybridClass','odometerJudgement','odometerYear','importStatus','apkStatus','rdwsource','recallsData','valuationPlate','valuationMileage','valuationConsumerPrice','dayValue','tradeValue','valuationDate','valuationSource','valuationNotes','evPlate','evMileage','evMotorPower','evGrossKwh','evReferenceKwh','evMeasuredKwh','evSoh','evWltp','evRealRange','evConsumption','evAcPower','evDcPower','evTestDate','evTestSource','evNotes','evElectricityPrice','evAnnualKm','evPetrolConsumption','evPetrolPrice','evTestMethod','evTester','evCellMin','evCellMax','evBatteryTemp','evFaultCodes','evReportReference'];
 let dossiers=readStore('vva_check_dossiers',[]),currentId=null;
 const $=id=>document.getElementById(id),v=id=>($(id)?.value||'').trim(),n=id=>Math.max(0,Number($(id)?.value)||0);
 
@@ -429,48 +429,6 @@ async function lookupRecalls(){
   $('recallList').innerHTML=records.map((x,i)=>'<article class="result" style="margin-top:12px;border-left:5px solid '+(x.status==='Openstaand'?'#c58a00':'#27804b')+'"><h3>Terugroepactie '+(i+1)+' – '+esc(x.status)+'</h3><p><b>RDW-referentie:</b> '+esc(x.reference)+'</p><p><b>Referentiecode producent:</b> '+esc(x.producerCode||'Niet beschikbaar')+'</p><p><b>Producent/distributeur:</b> '+esc(x.producer||'Niet beschikbaar')+'</p><p><b>Categorie defect:</b> '+esc(x.category||'Niet beschikbaar')+'</p><p><b>Omschrijving defect:</b> '+esc(x.defect||'Niet beschikbaar')+'</p><p><b>Materiële gevolgen:</b> '+esc(x.consequences||'Niet beschikbaar')+'</p><p><b>Risico RDW:</b> '+esc(x.risk||x.riskDetails||'Niet beschikbaar')+'</p><p><b>Herstel:</b> '+esc(x.repair||'Niet beschikbaar')+'</p>'+(x.remarks?'<p><b>Opmerkingen RDW:</b> '+esc(x.remarks)+'</p>':'')+(x.more?'<p><a href="'+esc(x.more)+'" target="_blank" rel="noopener">Meer informatie fabrikant</a></p>':'')+(x.phone?'<p><b>Telefoon:</b> '+esc(x.phone)+'</p>':'')+'</article>').join('');
  }catch(e){$('recallSummary').textContent='Terugroepacties ophalen is niet gelukt ('+e.message+'). Probeer opnieuw of controleer rechtstreeks via de RDW-kentekencheck.'}
 }
-async function checkVIN(){
- const vin=String(v('vin')||'').toUpperCase().replace(/[\s-]/g,'');
- $('vin').value=vin;
- const status=$('status');
- if(!vin){status.textContent='Vul eerst het VIN/chassisnummer in.';return}
- if(vin.length!==17){status.textContent='Ongeldig VIN: een standaard VIN bevat precies 17 tekens. Je hebt '+vin.length+' tekens ingevuld.';return}
- if(!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)){status.textContent='Ongeldig VIN: gebruik alleen letters en cijfers. De letters I, O en Q zijn niet toegestaan.';return}
- if(/^0{3}/.test(vin)){status.textContent='Controleer het VIN: de eerste drie tekens (fabrikantcode/WMI) lijken niet geldig.';return}
- status.textContent='VIN-database wordt geraadpleegd…';clearVehiclePhoto();
- try{
-  const response=await fetch('https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/'+encodeURIComponent(vin)+'?format=json');
-  if(!response.ok)throw new Error('VIN-database antwoordde met HTTP '+response.status);
-  const data=await response.json();
-  const x=data.Results&&data.Results[0];
-  if(!x)throw new Error('Geen decodeergegevens ontvangen.');
-  const has=(value)=>value!==undefined&&value!==null&&String(value).trim()!==''&&String(value).trim()!=='Not Applicable';
-  const put=(id,value)=>{if(has(value))set(id,String(value).trim())};
-  put('make',x.Make);
-  put('model',x.Model);
-  put('category',x.VehicleType);
-  put('body',x.BodyClass);
-  put('fuel',x.FuelTypePrimary);
-  put('vehicleType',x.Trim);
-  put('cylinders',x.EngineCylinders);
-  put('displacement',x.DisplacementCC);
-  put('seats',x.NumberOfSeats);
-  put('doors',x.Doors);
-  put('power',x.EngineKW);
-  put('euroCategory',x.VehicleType);
-  const year=has(x.ModelYear)?x.ModelYear:'';
-  const decoded=!!(has(x.Make)||has(x.Model));
-  if(!decoded){
-   status.textContent='De VIN-database heeft dit chassisnummer herkend, maar geen merk of model teruggegeven. Dit komt voor bij sommige Europese voertuigen.';
-   return;
-  }
-  autoFillEvFromVehicle('VIN-decoder (NHTSA)');
-  status.textContent='VIN-opvraag voltooid. '+[x.Make,x.Model,year].filter(has).join(' ')+' ingevuld waar beschikbaar. Beschikbare EV-gegevens zijn overgenomen; controleer de gegevens. Europese voertuiggegevens en batterijgegevens kunnen beperkt zijn.';updateEnergyVehicleHint();saveLastVehicle();await updateVehiclePhoto();
- }catch(error){
-  status.textContent='VIN-opvraag mislukt: '+(error&&error.message?error.message:'verbinding met VIN-database niet beschikbaar')+'. Probeer het later opnieuw of vul de gegevens handmatig in.';
- }
-}
-
 // Tankstations en laadpunten: locatie via GPS of handmatige plaats/postcode.
 
 function addGoogleMapsLocationButton(){
@@ -484,12 +442,12 @@ function isValidDutchHistoryPlate(value){
  return p.length===6 && /[A-Z]/.test(p) && /[0-9]/.test(p);
 }
 function saveLastVehicle(){
- const vehicleFields=['plate','vin','make','model','first','km','category','body','color','fuel','power','epower','battery','range','mass','catalogue','apk','co2','emission','nlfirst','seats','doors','cylinders','displacement','massEmpty','maxMass','towBraked','towUnbraked','length','width','height','wheelbase','euroCategory','vehicleType','regDate','grossBpmRdw','fuelCombined','fuelCity','fuelOutside','co2Weighted','emissionCode','electricPower','hybridClass','odometerJudgement','odometerYear','importStatus','apkStatus','rdwsource','recallsData'];
+ const vehicleFields=['plate','make','model','first','km','category','body','color','fuel','power','epower','battery','range','mass','catalogue','apk','co2','emission','nlfirst','seats','doors','cylinders','displacement','massEmpty','maxMass','towBraked','towUnbraked','length','width','height','wheelbase','euroCategory','vehicleType','regDate','grossBpmRdw','fuelCombined','fuelCity','fuelOutside','co2Weighted','emissionCode','electricPower','hybridClass','odometerJudgement','odometerYear','importStatus','apkStatus','rdwsource','recallsData'];
  const fields={};vehicleFields.forEach(id=>fields[id]=v(id));
  const clean=String(v('plate')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
  const validPlate=isValidDutchHistoryPlate(clean);
- const data={...fields,fields,plate:validPlate?clean:'',vin:v('vin'),make:v('make'),model:v('model'),year:(v('first')||'').slice(0,4),photo:($('vehiclePhoto')?.dataset.matchStatus==='model-match'?$('vehiclePhoto').src:''),photoSource:($('vehiclePhoto')?.dataset.sourceTitle||''),photoMatch:($('vehiclePhoto')?.dataset.matchStatus||'not-found'),savedAt:new Date().toISOString()};
- if(!data.plate&&!data.vin)return;
+ const data={...fields,fields,plate:validPlate?clean:'',make:v('make'),model:v('model'),year:(v('first')||'').slice(0,4),photo:($('vehiclePhoto')?.dataset.matchStatus==='model-match'?$('vehiclePhoto').src:''),photoSource:($('vehiclePhoto')?.dataset.sourceTitle||''),photoMatch:($('vehiclePhoto')?.dataset.matchStatus||'not-found'),savedAt:new Date().toISOString()};
+ if(!data.plate)return;
  try{
   localStorage.setItem('vva_last_vehicle',JSON.stringify(data));
   if(validPlate){let cache=readStore('vva_vehicle_cache',{});cache[data.plate]=data;const keys=Object.keys(cache).sort((a,b)=>String(cache[b]?.savedAt||'').localeCompare(String(cache[a]?.savedAt||'')));for(const key of keys.slice(20))delete cache[key];localStorage.setItem('vva_vehicle_cache',JSON.stringify(cache));}
@@ -497,7 +455,7 @@ function saveLastVehicle(){
   history=history.filter(x=>isValidDutchHistoryPlate(x.plate));
   if(data.plate){
    history=history.filter(x=>String(x.plate).toUpperCase().replace(/[^A-Z0-9]/g,'')!==data.plate);
-   history.unshift({plate:data.plate,make:data.make,model:data.model,year:data.year,vin:data.vin,savedAt:data.savedAt});
+   history.unshift({plate:data.plate,make:data.make,model:data.model,year:data.year,savedAt:data.savedAt});
   }
   localStorage.setItem('vva_plate_history',JSON.stringify(history.slice(0,5)));
  }catch(e){console.debug('[VVA]',e)}
@@ -515,7 +473,7 @@ function renderVehicleHistory(){
   localStorage.setItem('vva_plate_history',JSON.stringify(a));
   panel.style.display=a.length?'block':'none';
   // Geschiedenis bevat uitsluitend tekst; voertuigfoto's blijven alleen bij het actuele voertuig zichtbaar.
-  a=a.map(x=>({plate:x.plate,make:x.make||'',model:x.model||'',year:x.year||'',vin:x.vin||'',savedAt:x.savedAt||''}));
+  a=a.map(x=>({plate:x.plate,make:x.make||'',model:x.model||'',year:x.year||'',savedAt:x.savedAt||''}));
   localStorage.setItem('vva_plate_history',JSON.stringify(a));
   list.innerHTML=a.map(x=>'<div class="history-item" style="display:flex;align-items:center;gap:14px;padding:14px;margin:8px 0;border:1px solid #d7e4f4;border-radius:12px;background:linear-gradient(135deg,#f8fbff,#edf5ff)">'+
    '<div style="flex:1;min-width:0"><b>'+esc([x.make,x.model,x.year].filter(Boolean).join(' ')||'Voertuig')+'</b><small>Kenteken: '+esc(x.plate)+'</small></div><button type="button" class="secondary" data-history-plate="'+esc(x.plate)+'">Gegevens opnieuw tonen</button></div>').join('');
@@ -528,7 +486,6 @@ async function loadHistoryPlate(plate){
   const history=readStore('vva_plate_history',[]);
   if(!history.some(item=>String(item.plate||'').toUpperCase().replace(/[^A-Z0-9]/g,'')===selected))return;
   $('plate').value=selected;
-  $('vin').value='';
   clearEnergyResults('Kenteken gewijzigd; zoek laadpunten of tankstations opnieuw.');
   window.scrollTo({top:0,behavior:'smooth'});
   await lookupRDW();
@@ -540,7 +497,7 @@ async function restoreLastVehicle(){
   const d=readStore('vva_last_vehicle',null);if(!d)return;
   const fields=d.fields||null;
   if(fields){Object.entries(fields).forEach(([id,value])=>{if($(id))$(id).value=value??'';});}
-  else {$('plate').value=d.plate||'';$('vin').value=d.vin||'';$('make').value=d.make||'';$('model').value=d.model||'';}
+  else {$('plate').value=d.plate||'';$('make').value=d.make||'';$('model').value=d.model||'';}
   if(d.photo&&d.photoMatch==='model-match'){$('vehiclePhotoPanel').style.display='block';$('vehiclePhoto').src=d.photo;$('vehiclePhoto').dataset.matchStatus='model-match';$('vehiclePhoto').dataset.sourceTitle=d.photoSource||'';$('vehiclePhotoTitle').textContent=[d.make,d.model,d.year].filter(Boolean).join(' ');$('vehiclePhotoNote').textContent='Opgeslagen passende modelafbeelding. Dit is geen bewijsfoto van de individuele auto.'}
   updateEnergyVehicleHint();
   const hasDetails=fields&&Object.values(fields).some(x=>String(x||'').trim());
@@ -2170,7 +2127,7 @@ function autoFillEvFromVehicle(source='RDW Open Data'){
  copyIfBlank('evMileage','km');copyIfBlank('evWltp','range');
  copyIfBlank('evMotorPower','epower');
  if(!$('evTestSource').value){const option=[...$('evTestSource').options].find(o=>o.value==='RDW Open Data');if(option)$('evTestSource').value='RDW Open Data';}
- const notes='Automatisch overgenomen uit '+source+'. Accucapaciteit (kWh), gemeten resterende capaciteit en SOH zijn niet betrouwbaar beschikbaar via de gebruikte openbare RDW/VIN-bronnen; vul deze uitsluitend in op basis van fabrikantdocumentatie of een batterijrapport.';
+ const notes='Automatisch overgenomen uit '+source+'. Accucapaciteit (kWh), gemeten resterende capaciteit en SOH zijn niet betrouwbaar beschikbaar via de gebruikte openbare RDW-bronnen; vul deze uitsluitend in op basis van fabrikantdocumentatie of een batterijrapport.';
  if(!$('evNotes').value)$('evNotes').value=notes;
 }
 function syncEvSpecsToRdw(){
@@ -2268,9 +2225,9 @@ function saveValuation(){
 }
 function clearValuation(){['valuationPlate','valuationMileage','valuationConsumerPrice','dayValue','tradeValue','valuationDate','valuationNotes'].forEach(id=>$(id).value='');$('valuationResult').textContent='Waarderingsvelden gewist. De al opgeslagen dossiergegevens blijven bewaard.';}
 function getData(){let o={};ids.forEach(k=>o[k]=v(k));o.id=currentId||'vva-'+Date.now();o.savedAt=new Date().toISOString();return o}
-function saveRecord(){if(!v('plate')&&!v('vin')){alert('Vul eerst kenteken of VIN in.');return}const d=getData(),i=dossiers.findIndex(x=>x.id===d.id);if(i<0)dossiers.push(d);else dossiers[i]=d;currentId=d.id;localStorage.setItem('vva_check_dossiers',JSON.stringify(dossiers));renderDossiers();renderLastVehicle();$('status').textContent='Dossier lokaal opgeslagen.'}
+function saveRecord(){if(!v('plate')){alert('Vul eerst een kenteken in.');return}const d=getData(),i=dossiers.findIndex(x=>x.id===d.id);if(i<0)dossiers.push(d);else dossiers[i]=d;currentId=d.id;localStorage.setItem('vva_check_dossiers',JSON.stringify(dossiers));renderDossiers();renderLastVehicle();$('status').textContent='Dossier lokaal opgeslagen.'}
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function renderDossiers(){$('records').innerHTML=dossiers.length?dossiers.map((d,i)=>'<div class="dossier"><span><b>'+esc(d.plate||d.vin)+' – '+esc((d.make||'')+' '+(d.model||''))+'</b><br><small>'+new Date(d.savedAt).toLocaleString('nl-NL')+'</small></span><span><button class="secondary" onclick="loadDossier('+i+')">Open</button> <button class="secondary" onclick="deleteDossier('+i+')">Verwijder</button></span></div>').join(''):'Nog geen dossiers opgeslagen.'}
+function renderDossiers(){$('records').innerHTML=dossiers.length?dossiers.map((d,i)=>'<div class="dossier"><span><b>'+esc(d.plate||'Onbekend kenteken')+' – '+esc((d.make||'')+' '+(d.model||''))+'</b><br><small>'+new Date(d.savedAt).toLocaleString('nl-NL')+'</small></span><span><button class="secondary" onclick="loadDossier('+i+')">Open</button> <button class="secondary" onclick="deleteDossier('+i+')">Verwijder</button></span></div>').join(''):'Nog geen dossiers opgeslagen.'}
 function loadDossier(i){const d=dossiers[i];ids.forEach(k=>set(k,d[k]||''));currentId=d.id;showTab('vehicle',document.querySelector('.tab'))}
 function deleteDossier(i){if(confirm('Dossier verwijderen uit deze browser?')){dossiers.splice(i,1);localStorage.setItem('vva_check_dossiers',JSON.stringify(dossiers));renderDossiers()}}
 function newRecord(){if(!confirm('Nieuw leeg dossier starten?'))return;ids.forEach(k=>{if($(k)&&k!=='rdwsource')$(k).value=''});$('rdwsource').value='Nog niet opgehaald';currentId=null}
@@ -2495,9 +2452,9 @@ async function recognizeSelectedPlate(){
  document.addEventListener('click', function(e){ var j = e.target && e.target.getAttribute && e.target.getAttribute('data-j'); if(j) jump(j); });
  setInterval(update, 500); update();
 
- // Groepen sluiten en samenvatting verversen bij elke nieuwe opvraging (kenteken, foto, dossier of VIN)
+ // Groepen sluiten en samenvatting verversen bij elke nieuwe opvraging (kenteken, foto of dossier)
  function collapseGroups(){ Array.prototype.forEach.call(document.querySelectorAll('.vgroup'), function(d, i){ d.open = (i === 0); }); }
- ['lookupRDW','checkVIN'].forEach(function(n){
+ ['lookupRDW'].forEach(function(n){
   var orig = window[n]; if(typeof orig !== 'function') return;
   window[n] = async function(){
    collapseGroups();
@@ -2862,30 +2819,153 @@ try { localStorage.removeItem('vvaAdminCode'); } catch (e) { /* opslag kan geblo
   if(/permit|residents/i.test(t.access||''))bits.push('alleen met vergunning');
   if(t.maxstay)bits.push('max. '+t.maxstay);
   const extra=[t.opening_hours?'Open: '+t.opening_hours:'',t.operator].filter(Boolean).join(' · ');
-  return '<div class="energy-card"><b>'+esc(x.name)+'</b><div>'+esc(bits.join(' · '))+'</div>'+(extra?'<div>'+esc(extra)+'</div>':'')+'<div><b>'+(x.distance<1?Math.round(x.distance*1000)+' m':x.distance.toFixed(2).replace('.',',')+' km')+'</b> · OpenStreetMap</div><div class="energy-links">'+routeHtml(x)+'</div></div>';
+  return '<div class="energy-card"><b>'+esc(x.name)+'</b><div>'+esc(bits.join(' · '))+'</div>'+(extra?'<div>'+esc(extra)+'</div>':'')+'<div><b>'+(x.distance<1?Math.round(x.distance*1000)+' m':x.distance.toFixed(2).replace('.',',')+' km')+'</b> · OpenStreetMap</div>'+evLine(x)+'<div class="energy-links">'+routeHtml(x)+'</div></div>';
  }
  function render(){
   const box=$('parkResults'),st=$('parkStatus');if(!box)return;
   const street=$('parkStreet').checked,fee=$('parkFee').value;let hiddenFee=0,hiddenStreet=0;
   let list=items.filter(x=>{if(!street&&/^(street_side|lane)$/i.test(x.kind)){hiddenStreet++;return false}return true});
   if(fee!=='all')list=list.filter(x=>{if(!x.fee){hiddenFee++;return false}return fee==='free'?x.fee==='no':x.fee==='yes'});
+  let hiddenEv=0;
+  if($('parkEv')&&$('parkEv').checked)list=list.filter(x=>{if(x.ev&&x.ev.points>0)return true;hiddenEv++;return false});
   let msg=list.length+' van '+items.length+' parkeerplekken binnen '+($('parkRadius').selectedOptions[0].textContent)+(pLabel?' van '+pLabel:'')+' via OpenStreetMap.';
   if(hiddenStreet)msg+=' '+hiddenStreet+(hiddenStreet===1?' straatparkeerplek is':' straatparkeerplekken zijn')+' verborgen.';
   if(hiddenFee)msg+=' '+hiddenFee+' zonder bekende kosten '+(hiddenFee===1?'is':'zijn')+' verborgen.';
+  if(hiddenEv)msg+=' '+hiddenEv+' zonder laadpunt '+(hiddenEv===1?'is':'zijn')+' verborgen'+(evPending?' (laadpunten worden nog gecontroleerd)':'')+'.';
+  if(evNote)msg+=' '+evNote;
   st.textContent=msg;
   if(!list.length){box.innerHTML='<div class="hint">Geen resultaten. Vergroot de straal of zet de filters uit.</div>';return}
   const part=list.slice(0,shown);
   box.innerHTML=part.map(card).join('')+(list.length>part.length?'<button type="button" class="secondary" id="parkMore">Toon meer ('+(list.length-part.length)+' resterend)</button>':'');
+ }
+ // ---- Laadpunten en prijs bij parkeerplekken ----
+ let evPending=false,evNote='',evSeq=0;
+ const EV_NEAR_M=100,EV_DEDUP_M=60;
+ function osmKwOf(t){
+  let best=null;
+  Object.keys(t).forEach(k=>{if(/^charging_station:output$|^socket:[a-z0-9_]+:output$/i.test(k)){const m=/([\d.,]+)\s*(kw|w)?/i.exec(String(t[k]));if(m){let n=parseFloat(m[1].replace(',','.'));if(/^w$/i.test(m[2]||'')||n>1000)n=n/1000;if(Number.isFinite(n)&&n>0&&(best==null||n>best))best=n}}});
+  return best;
+ }
+ const kwTxt=n=>n==null?'':String(n>=10?Math.round(n):+n.toFixed(1)).replace('.',',')+' kW';
+ const eur=n=>'€ '+Number(n).toFixed(2).replace('.',',');
+ async function fetchNdwAround(pt,radiusM){
+  const rKm=Math.min(radiusM/1000+0.15,6),dLat=rKm/111,dLon=rKm/(111*Math.cos(pt.lat*Math.PI/180));
+  const bbox=[pt.lon-dLon,pt.lat-dLat,pt.lon+dLon,pt.lat+dLat].map(n=>n.toFixed(6)).join(',');
+  let r=null;
+  try{r=await withTimeout(fetch('https://dotnl.ndw.nu/api/rest/geojson/dynamic-road-status/charge-point-data/v1/features?bbox='+encodeURIComponent(bbox)),9000)}catch(e){r=null}
+  if(!r||!r.ok){
+   let w=null;try{w=await withTimeout(fetch('https://vva-ai-kenteken.vangompelruud.workers.dev/ndw?bbox='+encodeURIComponent(bbox)),12000)}catch(e){w=null}
+   if(!w||!w.ok)throw Error('NDW niet bereikbaar'+(w?' (Worker HTTP '+w.status+')':''));
+   r=w;
+  }
+  const data=await r.json();
+  return (data.features||[]).map(f=>{
+   const props=f.properties||{},c=(f.geometry&&f.geometry.coordinates)||[];
+   const lon=Number(c[0]),lat=Number(c[1]);if(!Number.isFinite(lat)||!Number.isFinite(lon))return null;
+   const av=ndwAvail(props);
+   return {lat,lon,operator:String(ndwValue(props,[/^operator$/i,/^operator_name$/i,/^provider$/i,/^cpo$/i,/party.*name/i,/^owner_name$/i])||''),
+    kw:ndwDeepKw(props),free:av.free,total:av.total,updated:av.updated,price:ndwPrice(props),conn:ndwConnectorLabel(props)};
+  }).filter(Boolean);
+ }
+ const cityCache=new Map();
+ async function priceTable(pt){
+  const rev=await withTimeout(fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat='+pt.lat+'&lon='+pt.lon+'&zoom=10'),8000);
+  if(!rev.ok)throw Error('plaatsnaam niet beschikbaar');
+  const a=((await rev.json()).address)||{},city=a.city||a.town||a.municipality||a.village||a.city_district;
+  if(!city)throw Error('geen plaatsnaam');
+  const slug=city.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+  if(cityCache.has(slug))return cityCache.get(slug);
+  const resp=await withTimeout(fetch('https://www.paalprijs.nl/api/v1/stad/'+slug+'.json'),8000);
+  if(!resp.ok)throw Error('geen tarieven voor '+city);
+  const data=await resp.json();
+  const list=(data.per_beheerder||[]).filter(p=>Number.isFinite(Number(p.mediaan_per_kwh))&&Number(p.mediaan_per_kwh)>0).map(p=>({name:String(p.beheerder||''),price:Number(p.mediaan_per_kwh)})).sort((x,y)=>x.price-y.price);
+  if(!list.length)throw Error('geen tarieven per aanbieder');
+  const t={city,list};cityCache.set(slug,t);return t;
+ }
+ const toks=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/[^a-z0-9]+/).filter(w=>w.length>=4&&!/^(charging|laden|laadpunt|nederland|netherlands|bv|b\.v)$/.test(w));
+ function priceFor(op,table){
+  if(!table)return null;
+  const ot=toks(op);
+  if(ot.length){const hit=table.list.find(p=>{const pt=toks(p.name);return pt.some(w=>ot.indexOf(w)>=0)});if(hit)return {text:'ca. '+eur(hit.price)+' per kWh',detail:hit.name+', mediaan in '+table.city,exact:true}}
+  const low=table.list[0];
+  return {text:'vanaf ca. '+eur(low.price)+' per kWh',detail:'laagste aanbieder ('+low.name+') in '+table.city+'; de exploitant van dit punt is niet in de prijslijst gevonden',exact:false};
+ }
+ function summarize(x,osmCp,ndw,table){
+  const near=[],used=[];
+  ndw.forEach(n=>{const d=haversineKm(x,n)*1000;if(d<=EV_NEAR_M)near.push({n,d,src:'ndw'})});
+  osmCp.forEach(o=>{
+   const d=haversineKm(x,o)*1000;if(d>EV_NEAR_M)return;
+   const dup=ndw.some(n=>haversineKm(n,o)*1000<=EV_DEDUP_M);
+   if(!dup)near.push({n:o,d,src:'osm'});
+  });
+  let points=0,free=0,total=0,maxKw=null,updated='';const ops=[];let ownPrice=null;
+  near.forEach(({n,src})=>{
+   if(src==='ndw'){
+    points+=n.total||1;
+    if(n.total!=null){total+=n.total;free+=n.free||0;if(n.updated&&n.updated>updated)updated=n.updated}
+    if(n.price&&(!ownPrice||n.price.amount<ownPrice.amount))ownPrice=n.price;
+   }else points+=n.points||1;
+   if(n.kw!=null&&(maxKw==null||n.kw>maxKw))maxKw=n.kw;
+   if(n.operator&&ops.indexOf(n.operator)<0)ops.push(n.operator);
+  });
+  const cap=Number(x.tags['capacity:charging'])||0;
+  let nearest=null;
+  if(!near.length){
+   let best=Infinity;
+   ndw.concat(osmCp).forEach(c=>{const d=haversineKm(x,c)*1000;if(d<best)best=d});
+   if(best<Infinity)nearest=Math.round(best);
+  }
+  const prices=[];
+  if(points>0){
+   if(ownPrice)prices.push({text:eur(ownPrice.amount)+' per kWh',detail:'door de exploitant aangeleverd'+(ownPrice.vat?' (incl. btw)':''),exact:true});
+   else{const seen={};(ops.length?ops:['']).slice(0,3).forEach(o=>{const pr=priceFor(o,table);if(pr&&!seen[pr.text+pr.detail]){seen[pr.text+pr.detail]=1;prices.push(pr)}})}
+  }
+  return {points,free,total,maxKw,updated,ops,cap,nearest,prices};
+ }
+ async function enrichEv(osmCp,seq){
+  const pt=point,radius=Number($('parkRadius').value)||1000,notes=[];
+  let ndw=[],table=null;
+  const [nr,pr]=await Promise.allSettled([fetchNdwAround(pt,radius),priceTable(pt)]);
+  if(seq!==evSeq)return;
+  if(nr.status==='fulfilled')ndw=nr.value;else notes.push('Live beschikbaarheid (NDW) kon niet worden opgehaald; alleen laadpunten uit OpenStreetMap.');
+  if(pr.status==='fulfilled')table=pr.value;else notes.push('Prijs per kWh niet beschikbaar ('+String((pr.reason&&pr.reason.message)||'onbekend').slice(0,50)+').');
+  items.forEach(x=>{x.ev=summarize(x,osmCp,ndw,table)});
+  evPending=false;evNote=notes.join(' ');
+  const n=items.filter(x=>x.ev.points>0).length;
+  evNote=(n?n+' met laadpunt bij de parkeerplek (binnen '+EV_NEAR_M+' m). ':'Geen parkeerplekken met een laadpunt binnen '+EV_NEAR_M+' m gevonden. ')+evNote;
+  render();
+ }
+ function evLine(x){
+  const e=x.ev;
+  if(e===null||e===undefined)return evPending?'<div class="hint">⚡ Laadpunten worden gecontroleerd…</div>':'';
+  if(!(e.points>0)){
+   const bits=[];if(e.cap)bits.push('Volgens OpenStreetMap '+e.cap+' laadplaats'+(e.cap===1?'':'en')+', maar zonder gegevens');
+   bits.push(e.nearest!=null?'Geen laadpunt bij deze plek; dichtstbijzijnde op '+e.nearest+' m':'Geen laadpunt gevonden bij deze plek');
+   return '<div class="hint">⚡ '+esc(bits.join('. '))+'</div>';
+  }
+  const avail=e.total>0?'<b style="color:'+(e.free>0?'#1b7a3a':'#a33')+'">'+e.free+'/'+e.total+' vrij</b>':'<b>'+e.points+' laadpunt'+(e.points===1?'':'en')+'</b> (beschikbaarheid onbekend)';
+  const bits=[avail];
+  if(e.total>0&&e.points>e.total)bits.push(e.points+' laadpunten');
+  if(e.maxKw!=null)bits.push('max. '+kwTxt(e.maxKw));
+  if(e.ops.length)bits.push(e.ops.slice(0,2).join(', '));
+  if(e.updated&&e.total>0){const tm=energyTime(e.updated);if(tm)bits.push('live '+tm)}
+  let html='<div style="margin-top:4px">⚡ '+bits.map((b,i)=>i===0?b:esc(b)).join(' · ')+'</div>';
+  html+=e.prices.length?e.prices.map(pr=>'<div>💶 <b>'+esc(pr.text)+'</b> <small>('+esc(pr.detail)+(pr.exact?'':', indicatie')+')</small></div>').join(''):'<div>💶 <small>Prijs per kWh niet beschikbaar</small></div>';
+  return html;
  }
  async function search(){
   const st=$('parkStatus');if(!point){st.textContent='Kies eerst een locatie.';return}
   const around='(around:'+Number($('parkRadius').value)+','+point.lat+','+point.lon+')';
   st.textContent='Parkeerplekken worden gezocht…';$('parkResults').innerHTML='';
   try{
-   const d=await fetchOverpass('[out:json][timeout:25];(node'+around+'[amenity=parking];way'+around+'[amenity=parking];relation'+around+'[amenity=parking];);out center tags;');
-   items=(d.elements||[]).map(mapEl).filter(Boolean).sort((a,b)=>a.distance-b.distance);shown=20;
+   const d=await fetchOverpass('[out:json][timeout:25];(node'+around+'[amenity=parking];way'+around+'[amenity=parking];relation'+around+'[amenity=parking];node'+around+'[amenity=charging_station];way'+around+'[amenity=charging_station];);out center tags;');
+   const els=d.elements||[];
+   items=els.filter(e=>(e.tags||{}).amenity!=='charging_station').map(mapEl).filter(Boolean).sort((a,b)=>a.distance-b.distance);shown=20;
+   const osmCp=els.filter(e=>(e.tags||{}).amenity==='charging_station').map(e=>{const lat=e.lat??(e.center&&e.center.lat),lon=e.lon??(e.center&&e.center.lon);return lat==null?null:{lat:+lat,lon:+lon,operator:(e.tags||{}).operator||(e.tags||{}).brand||'',points:Number((e.tags||{}).capacity)||1,kw:osmKwOf(e.tags||{})}}).filter(Boolean);
    if(!items.length){st.textContent='Geen parkeerplekken gevonden binnen deze straal in OpenStreetMap. Probeer een grotere straal.';return}
+   items.forEach(x=>{x.ev=null});evPending=true;evNote='';
    render();
+   enrichEv(osmCp,++evSeq);
   }catch(e){st.textContent='OpenStreetMap kon de lijst niet laden: '+e.message}
  }
  function gps(){
@@ -2912,6 +2992,7 @@ try { localStorage.removeItem('vvaAdminCode'); } catch (e) { /* opslag kan geblo
  $('parkRadius').addEventListener('change',()=>{if(point)search()});
  $('parkFee').addEventListener('change',()=>{if(items.length){shown=20;render()}});
  $('parkStreet').addEventListener('change',()=>{if(items.length){shown=20;render()}});
+ if($('parkEv'))$('parkEv').addEventListener('change',()=>{if(items.length){shown=20;render()}});
  $('parkResults').addEventListener('click',e=>{if(e.target&&e.target.id==='parkMore'){shown+=20;render()}});
  renderSaved();setInterval(()=>{const pane=$('parking');if(pane&&pane.classList.contains('active'))renderSaved()},30000);
 })();
