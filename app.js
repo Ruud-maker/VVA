@@ -2820,33 +2820,34 @@ try { localStorage.removeItem('vvaAdminCode'); } catch (e) { /* opslag kan geblo
  const gKey=()=>{try{return getGoogleMapsKey()}catch(e){return ''}};
  function gPlace(x){return 'https://www.google.com/maps/search/?api=1&query='+x.lat+','+x.lon}
  function osmTile(lat,lon,z){const n=Math.pow(2,z),xf=(lon+180)/360*n,r=lat*Math.PI/180,yf=(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n;return {x:Math.floor(xf),y:Math.floor(yf),px:(xf-Math.floor(xf))*256,py:(yf-Math.floor(yf))*256,z:z}}
- function thumbUrl(lat,lon,step){
+ function merc(lat,lon){const R=6378137;return {x:R*lon*Math.PI/180,y:R*Math.log(Math.tan(Math.PI/4+lat*Math.PI/360))}}
+ function aerialUrl(lat,lon){const m=merc(lat,lon),hf=38/Math.cos(lat*Math.PI/180);return 'https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0?service=WMS&version=1.3.0&request=GetMap&layers=Actueel_orthoHR&styles=&crs=EPSG:3857&bbox='+[m.x-hf,m.y-hf,m.x+hf,m.y+hf].map(n=>n.toFixed(1)).join(',')+'&width=184&height=184&format=image/jpeg'}
+ function osmSrc(lat,lon){const t=osmTile(lat,lon,17);return 'https://tile.openstreetmap.org/'+t.z+'/'+t.x+'/'+t.y+'.png'}
+ /* Bronnen van het fotootje, in volgorde: 0 Street View, 1 Google-kaart, 2 luchtfoto (PDOK), 3 OpenStreetMap-kaart */
+ const SRC_LABEL=['Street View','Google-kaart','Luchtfoto · Kadaster','Kaart · © OpenStreetMap'];
+ function stepView(lat,lon,step){
   const key=gKey(),ll=lat+','+lon;
-  if(step===0&&key)return 'https://maps.googleapis.com/maps/api/streetview?size=184x184&location='+ll+'&fov=80&source=outdoor&return_error_codes=true&key='+encodeURIComponent(key);
-  if(step===1&&key)return 'https://maps.googleapis.com/maps/api/staticmap?center='+ll+'&zoom=17&size=184x184&maptype=roadmap&markers=color:red%7C'+ll+'&key='+encodeURIComponent(key);
-  return '';
+  if(step===0)return {src:'https://maps.googleapis.com/maps/api/streetview?size=184x184&location='+ll+'&fov=80&source=outdoor&return_error_codes=true&key='+encodeURIComponent(key),label:SRC_LABEL[0]};
+  if(step===1)return {src:'https://maps.googleapis.com/maps/api/staticmap?center='+ll+'&zoom=17&size=184x184&maptype=roadmap&markers=color:red%7C'+ll+'&key='+encodeURIComponent(key),label:SRC_LABEL[1]};
+  if(step===2)return {src:aerialUrl(lat,lon),label:SRC_LABEL[2],dot:{left:41,top:41}};
+  const t=osmTile(lat,lon,17),clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n)),ox=clamp(t.px-46,0,164),oy=clamp(t.py-46,0,164);
+  return {src:osmSrc(lat,lon),label:SRC_LABEL[3],dot:{left:t.px-ox-5,top:t.py-oy-5},pos:'-'+ox+'px -'+oy+'px'};
  }
  function thumbHtml(x){
-  const start=gKey()?0:2;
-  return '<a class="pk-thumb" href="'+gPlace(x)+'" target="_blank" rel="noopener" aria-label="Bekijk '+esc(x.name)+' in Google Maps"><img loading="lazy" alt="" width="92" height="92" data-lat="'+x.lat+'" data-lon="'+x.lon+'" data-step="'+start+'" src="'+(start===2?osmSrc(x.lat,x.lon):thumbUrl(x.lat,x.lon,start))+'"/><span class="pk-dot" hidden></span><span class="pk-attr" hidden>© OpenStreetMap</span></a>';
+  const step=gKey()?0:2,v=stepView(x.lat,x.lon,step);
+  return '<a class="pk-thumb" href="'+gPlace(x)+'" target="_blank" rel="noopener" aria-label="Bekijk '+esc(x.name)+' in Google Maps"><img loading="lazy" alt="" width="92" height="92" data-lat="'+x.lat+'" data-lon="'+x.lon+'" data-step="'+step+'" src="'+v.src+'"/><span class="pk-dot"'+(v.dot?' style="left:'+v.dot.left+'px;top:'+v.dot.top+'px"':' hidden')+'></span><span class="pk-attr">'+esc(v.label)+'</span></a>';
  }
- function osmSrc(lat,lon){const t=osmTile(lat,lon,17);return 'https://tile.openstreetmap.org/'+t.z+'/'+t.x+'/'+t.y+'.png'}
  function thumbFail(e){
   const img=e.target;if(!img||img.tagName!=='IMG'||!img.dataset||img.dataset.step===undefined)return;
-  const box=img.parentNode,lat=+img.dataset.lat,lon=+img.dataset.lon;let step=+img.dataset.step+1;
-  if(step===1&&!gKey())step=2;
-  img.dataset.step=step;
-  if(step<=1){img.src=thumbUrl(lat,lon,step);return}
-  if(step===2){
-   const t=osmTile(lat,lon,17),clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n)),ox=clamp(t.px-46,0,164),oy=clamp(t.py-46,0,164);
-   img.style.objectFit='none';img.style.objectPosition='-'+ox+'px -'+oy+'px';
-   const dot=box.querySelector('.pk-dot'),at=box.querySelector('.pk-attr');
-   if(dot){dot.style.left=(t.px-ox-5)+'px';dot.style.top=(t.py-oy-5)+'px';dot.hidden=false}
-   if(at)at.hidden=false;
-   img.src=osmSrc(lat,lon);return;
-  }
-  img.remove();box.classList.add('empty');
-  const dot=box.querySelector('.pk-dot'),at=box.querySelector('.pk-attr');if(dot)dot.hidden=true;if(at)at.hidden=true;
+  const box=img.parentNode,lat=+img.dataset.lat,lon=+img.dataset.lon,dot=box.querySelector('.pk-dot'),at=box.querySelector('.pk-attr');
+  let step=+img.dataset.step+1;
+  if(step<2&&!gKey())step=2;
+  if(step>3){img.remove();box.classList.add('empty');if(dot)dot.hidden=true;if(at)at.hidden=true;return}
+  const v=stepView(lat,lon,step);
+  img.dataset.step=step;img.style.objectFit=v.pos?'none':'';img.style.objectPosition=v.pos||'';
+  if(dot){if(v.dot){dot.style.left=v.dot.left+'px';dot.style.top=v.dot.top+'px';dot.hidden=false}else dot.hidden=true}
+  if(at)at.textContent=v.label;
+  img.src=v.src;
  }
  function chips(x){
   const t=x.tags,c=[];
