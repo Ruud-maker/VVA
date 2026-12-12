@@ -68,7 +68,7 @@ function updateOwnerTotal(){const a=v('ownersPrivate'),b=v('ownersBusiness');$('
 document.addEventListener('input',e=>{if(e.target&&['ownersPrivate','ownersBusiness'].includes(e.target.id))updateOwnerTotal()});
 const money=x=>new Intl.NumberFormat('nl-NL',{style:'currency',currency:'EUR'}).format(x);
 
-function showTab(id,btn){document.querySelectorAll('.tabpane').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.tab').forEach(x=>{x.classList.remove('active');x.setAttribute('aria-selected','false');x.tabIndex=-1});$(id).classList.add('active');const t=btn||document.querySelector('.tab[aria-controls="'+id+'"]');if(t){t.classList.add('active');t.setAttribute('aria-selected','true');t.tabIndex=0}if(id==='energy'&&!energyPoint&&!energyGpsAttempted){energyGpsAttempted=true;useMyLocation(true)}}
+function showTab(id,btn){document.querySelectorAll('.tabpane').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.tab').forEach(x=>{x.classList.remove('active');x.setAttribute('aria-selected','false');x.tabIndex=-1});$(id).classList.add('active');const t=btn||document.querySelector('.tab[aria-controls="'+id+'"]');if(t){t.classList.add('active');t.setAttribute('aria-selected','true');t.tabIndex=0}}
 function set(id,value){const el=$(id);if(el&&value!==undefined&&value!==null&&value!=='')el.value=value}
 function dateValue(x){if(!x)return '';let s=String(x);if(/^\d{8}$/.test(s))return s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6,8);if(/^\d{4}-\d{2}-\d{2}/.test(s))return s.slice(0,10);return ''}
 function updateDerivedRdw(){
@@ -2281,7 +2281,7 @@ renderDossiers();
 renderLastVehicle();
 renderVehicleHistory();
 try{const savedLocation=localStorage.getItem('vva_energy_location');if(savedLocation)$('energyLocation').value=savedLocation;}catch(e){console.debug('[VVA]',e)}
-try{if(getGoogleMapsKey())$('energyStatus').textContent='Google Maps-sleutel is op dit apparaat ingesteld. Zoek een plaats of postcode en laad de locaties.';}catch(e){console.debug('[VVA]',e)}
+try{if(getGoogleMapsKey())$('energyStatus').textContent='Tik op “Gebruik mijn GPS-locatie” of zoek een plaats of postcode.';}catch(e){console.debug('[VVA]',e)}
 // Locatie wordt uitsluitend handmatig via plaats of postcode opgezocht; geen GPS-aanvraag.
 
 document.addEventListener('DOMContentLoaded',function(){
@@ -2488,7 +2488,7 @@ async function recognizeSelectedPlate(){
   sum.hidden = false;
   if(sig !== last){
    var typing = document.activeElement && /^(make|model)$/.test(document.activeElement.id);
-   if(!last && !typing && !window.VVA_DEMO) sum.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'start'});
+   if(!last && !typing && !window.VVA_DEMO && !(window.VVA_EVHOLD && window.VVA_EVHOLD())) sum.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'start'});
    last = sig;
   }
  }
@@ -2916,12 +2916,35 @@ try { localStorage.removeItem('vvaAdminCode'); } catch (e) { /* opslag kan geblo
  renderSaved();setInterval(()=>{const pane=$('parking');if(pane&&pane.classList.contains('active'))renderSaved()},30000);
 })();
 
-// Vraag bij het openen van VVA Check direct toestemming voor de locatie.
-// De browser bepaalt zelf of een toestemmingsvenster wordt getoond; GPS wordt
-// alleen gebruikt wanneer de gebruiker toestemming geeft.
-document.addEventListener('DOMContentLoaded',function(){
- if(!energyPoint&&!energyGpsAttempted){
-  energyGpsAttempted=true;
-  useMyLocation(true);
+// GPS wordt alleen gevraagd na een tik op "Gebruik mijn GPS-locatie".
+
+
+/* Na een kentekenopvraag bij een elektrische auto: stop bij de keuze van de uitvoering, zodat je die direct kunt aanpassen */
+(function(){
+ var s=document.getElementById('evSpecLookupStatus');if(!s)return;
+ var init=s.textContent,settled=true,timer=null,parked=false;
+ function g(id){return document.getElementById(id)}
+ function mode(){return matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'}
+ function electric(){var f=String((g('fuel')||{}).value||'').toLowerCase(),hy=String((g('hybridClass')||{}).value||'').toUpperCase()==='OVC-HEV';return !hy&&/elektr|electric/.test(f)}
+ window.VVA_EVHOLD=function(){return parked||(!settled&&electric())};
+ function toSummary(){var e=document.querySelector('.vsum');if(e&&!e.hidden)e.scrollIntoView({behavior:mode(),block:'start'})}
+ function finish(){
+  if(settled)return;settled=true;clearTimeout(timer);
+  var sel=g('vvaEvVariantChoice');
+  if(sel){parked=true;s.hidden=false;s.scrollIntoView({behavior:mode(),block:'start'});try{sel.focus({preventScroll:true})}catch(e){console.debug('[VVA]',e)}}
+  else toSummary();
  }
-},{once:true});
+ function check(){
+  if(settled)return;
+  if(s.querySelector('#vvaEvVariantChoice'))return finish();
+  var t=s.textContent||'';
+  if(t!==init&&!/wordt gecontroleerd|worden opnieuw bepaald/.test(t))finish();
+ }
+ try{new MutationObserver(check).observe(s,{childList:true,characterData:true,subtree:true})}catch(e){console.debug('[VVA]',e)}
+ var orig=window.lookupRDW;
+ if(typeof orig==='function')window.lookupRDW=async function(){
+  settled=false;parked=false;clearTimeout(timer);
+  timer=setTimeout(function(){if(!settled){settled=true;toSummary()}},15000);
+  try{return await orig.apply(this,arguments)}finally{setTimeout(check,50)}
+ };
+})();

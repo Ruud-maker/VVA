@@ -149,14 +149,14 @@
  <div class="cardhead">⛽ Tankstations &amp; laadpunten</div>
  <div class="cardbody">
   <p class="hint">Zoek zonder GPS op basis van een plaatsnaam of postcode. Het voertuigtype en de brandstof worden uit de voertuiggegevens afgeleid.</p>
-  <div class="actions" style="margin:10px 0"><button type="button" class="secondary" onclick="useMyLocation()">◎ Gebruik mijn GPS-locatie</button></div>
+  <div class="actions" style="margin:10px 0"><button type="button" onclick="useMyLocation()">◎ Gebruik mijn GPS-locatie</button></div>
   <div class="lookupgroup" style="grid-template-columns:1fr auto;gap:8px">
    <div><label for="energyLocation">Plaats of postcode</label><input id="energyLocation" placeholder="Postcode 1234AB of plaats" autocomplete="postal-code" maxlength="30"/></div>
    <button type="button" onclick="searchEnergyByText()">Zoek locatie</button>
   </div>
   <div class="result" style="margin:10px 0;padding:12px">
    <b>Zoek tankstations &amp; laadpunten in de buurt</b>
-   <small class="hint">GPS wordt bij het openen van VVA Check opgevraagd. Je browser vraagt hiervoor toestemming. Je kunt ook handmatig zoeken.</small>
+   <small class="hint">Tik op “Gebruik mijn GPS-locatie”; je browser vraagt dan om toestemming. Je kunt ook handmatig zoeken.</small>
   </div>
   <div id="energyMap" style="display:none;width:100%;height:320px;border-radius:12px;overflow:hidden;margin:10px 0" aria-label="Kaart met laadpunten"></div>
   <div id="energyVehicleHint" class="hint">Voer eerst een kenteken of VIN in om brandstof en voertuigtype te herkennen.</div>
@@ -168,7 +168,7 @@
 <label for="energyFree">Beschikbaarheid (alleen laadpunten, live via NDW)</label><select id="energyFree"><option value="all">Alle</option><option value="free">Alleen met een vrije paal</option></select>
 <label for="energyGroup">Palen samenvoegen tot één locatie (zelfde exploitant)</label><select id="energyGroup"><option value="0">Niet samenvoegen</option><option value="100" selected>Binnen 100 m</option><option value="250">Binnen 250 m</option><option value="500">Binnen 500 m</option></select>
 </div>
-<div id="energyStatus" class="status" aria-live="polite">VVA vraagt bij het openen automatisch toestemming voor je locatie. Geef toestemming of vul een plaats of postcode in.</div>
+<div id="energyStatus" class="status" aria-live="polite">Tik op “Gebruik mijn GPS-locatie” of vul een plaats of postcode in.</div>
   <div id="energyResults" style="display:grid;gap:8px;margin-top:10px"></div>
   <div id="chargingPriceSummary" class="result" style="margin-top:12px;display:none"></div>
   <div id="fuelPriceSummary" class="result" style="margin-top:12px;display:none"></div>
@@ -200,60 +200,74 @@
 <div class="panel card">
   <div class="cardhead">⚡ EV Check – batterij, actieradius &amp; gebruikskosten</div>
   <div class="cardbody">
-   <p class="hint">De EV Check heeft twee niveaus. De gratis basischeck gebruikt voertuiggegevens, fabrikantgegevens en eigen invoer. De professionele batterijcheck legt meetresultaten uit een onafhankelijke test of voertuigdiagnose vast. VVA leest zelf geen OBD-data uit en voert geen fysieke accutest uit; niet-gemeten waarden worden nooit als gemeten gepresenteerd.</p>
-   <p class="hint" id="evSpecMovedHint">De EV-uitvoering en de EV-specificaties kies en bevestig je op het tabblad <a href="#vehicle" onclick="showTab('vehicle',document.getElementById('tab-vehicle'));return false">Voertuig</a>, onder de voertuigfoto.</p>
+   <p class="hint">VVA leest geen OBD-data uit en voert geen accutest uit. Waarden die niet gemeten zijn, worden nooit als gemeten getoond.</p>
+   <p class="hint" id="evSpecMovedHint">De EV-uitvoering kies en bevestig je op het tabblad <a href="#vehicle" onclick="showTab('vehicle',document.getElementById('tab-vehicle'));return false">Voertuig</a>, onder de voertuigfoto.</p>
    <div class="vehiclegrid" style="margin:10px 0"><label for="evDriveType">Aandrijftype volgens RDW</label><input id="evDriveType" readonly placeholder="Wordt bepaald na kentekenopvraag"></div>
-   <div class="grid2" style="margin:12px 0">
-    <div class="result"><b>⚡ Niveau 1 – EV Basischeck</b><p class="hint">Voertuiggegevens, capaciteit, WLTP, praktijkverbruik, actieradius en energiekosten.</p></div>
-    <div class="result"><b>🔬 Niveau 2 – Professioneel batterijrapport</b><p class="hint">Vastleggen van onafhankelijke SoH-test, diagnosegegevens, meetmethode, datum en eventuele foutmeldingen.</p></div>
-   </div>
-   <div class="actions" style="margin:10px 0 14px"><button type="button" class="secondary" onclick="copyVehicleToEv()">↧ Neem voertuiggegevens over</button></div>
-   <h3>Batterijgegevens</h3>
-   <div class="vehiclegrid">
-    <label for="evPlate">Kenteken</label><input id="evPlate" readonly placeholder="Neem over uit voertuig">
-    <label for="evMileage">Kilometerstand</label><input id="evMileage" type="number" min="0" step="1" placeholder="km">
-    <label for="evMotorPower">Elektrisch motorvermogen (kW)</label><input id="evMotorPower" type="number" min="0" step="0.1" placeholder="Automatisch indien RDW-gegevens beschikbaar">
-    <label for="evGrossKwh">Bruto accucapaciteit (kWh)</label><input id="evGrossKwh" type="number" min="0" step="0.1" placeholder="Fabrieks-/modelwaarde"><label for="evReferenceKwh">Netto / bruikbare capaciteit (kWh)</label><input id="evReferenceKwh" type="number" min="0" step="0.1" placeholder="Volgens fabrikant / documentatie">
-    <label for="evMeasuredKwh">Gemeten resterende capaciteit (kWh)</label><input id="evMeasuredKwh" type="number" min="0" step="0.1" placeholder="Uit batterijdiagnose">
-    <label for="evSoh">Batterijgezondheid SOH (%)</label><input id="evSoh" type="number" min="0" max="100" step="0.1" placeholder="Handmatig gemeten / gerapporteerd">
-    <label for="evWltp">WLTP-actieradius (km)</label><input id="evWltp" type="number" min="0" step="1" placeholder="km">
-    <label for="evRealRange">Praktische actieradius (km)</label><input id="evRealRange" type="number" min="0" step="1" placeholder="Eigen waarneming">
-    <label for="evConsumption">EV-verbruik (kWh/100 km)</label><input id="evConsumption" type="number" min="0" step="0.1" placeholder="Bijv. gemeten gemiddeld">
-    <label for="evAcPower">AC-laadvermogen (kW)</label><input id="evAcPower" type="number" min="0" step="0.1" placeholder="kW">
-    <label for="evDcPower">DC-laadvermogen (kW)</label><input id="evDcPower" type="number" min="0" step="0.1" placeholder="kW">
-    <label for="evTestDate">Datum batterijcontrole</label><input id="evTestDate" type="date">
-    <label for="evTestSource">Bron batterijgegevens</label><select id="evTestSource"><option value="">Selecteer bron</option><option>Diagnoserapport</option><option>RDW Open Data</option><option>OpenEV Data – modelspecificaties</option><option>EV Database – modelspecificaties</option><option>VIN-decoder (NHTSA)</option><option>Dealer / fabrikant</option><option>Eigen meting</option><option>Opgegeven door verkoper</option><option>Anders / onbekend</option></select>
-    <label for="evNotes">Opmerkingen</label><textarea id="evNotes" rows="3" placeholder="Meetmethode, omstandigheden en bijzonderheden"></textarea>
-   </div>
-   <h3 style="margin-top:22px">Professionele batterijcheck – meetgegevens</h3>
-   <p class="hint">Vul dit gedeelte alleen in met gegevens uit een daadwerkelijk diagnoserapport, OBD-uitlezing of onafhankelijke accutest. De velden zijn registratievelden; ze betekenen niet dat VVA de auto zelf heeft uitgelezen.</p>
-   <div class="vehiclegrid">
-    <label for="evTestMethod">Testmethode / apparatuur</label><input id="evTestMethod" placeholder="Bijv. onafhankelijke SoH-test / OBD-diagnose">
-    <label for="evTester">Testbedrijf / uitvoerder</label><input id="evTester" placeholder="Naam testbedrijf of dealer">
-    <label for="evCellMin">Laagste celspanning (V)</label><input id="evCellMin" type="number" min="0" step="0.001" placeholder="Uit diagnoserapport">
-    <label for="evCellMax">Hoogste celspanning (V)</label><input id="evCellMax" type="number" min="0" step="0.001" placeholder="Uit diagnoserapport">
-    <label for="evBatteryTemp">Batterijtemperatuur (°C)</label><input id="evBatteryTemp" type="number" step="0.1" placeholder="Tijdens de test">
-    <label for="evFaultCodes">Batterij-/BMS-foutcodes</label><textarea id="evFaultCodes" rows="2" placeholder="Geen / codes uit diagnose / niet gecontroleerd"></textarea>
-    <label for="evReportReference">Rapportreferentie</label><input id="evReportReference" placeholder="Rapportnummer of referentie">
-   </div>
-   <div class="actions" style="margin-top:12px"><button type="button" class="secondary" onclick="calculateEvProfessional()">Verwerk professionele meetgegevens</button></div>
-   <div class="result" id="evProfessionalResult" aria-live="polite">Nog geen professionele meetgegevens verwerkt.</div>
-   <h3 style="margin-top:22px">Praktische actieradius berekenen</h3>
-   <p class="hint">De berekening gebruikt de beschikbare capaciteit en het ingevoerde verbruik. Het is een schatting; temperatuur, snelheid, rijstijl en laadverlies beïnvloeden de werkelijke actieradius.</p>
-   <div class="actions" style="margin-top:12px"><button type="button" class="secondary" onclick="calculateEvRange()">Bereken praktische actieradius</button></div>
-   <div class="result" id="evRangeResult" aria-live="polite">Vul bruikbare capaciteit en verbruik in om een indicatie te berekenen.</div>
-   <div class="actions" style="margin-top:12px"><button type="button" onclick="calculateEvCheck()">Bereken EV-overzicht</button><button type="button" class="secondary" onclick="clearEvCheck()">EV-velden wissen</button></div>
+   <div class="actions" style="margin:10px 0 6px"><button type="button" class="secondary" onclick="copyVehicleToEv()">↧ Neem voertuiggegevens over</button></div>
+
+   <details class="evgroup" open><summary>🔋 Batterij en laden</summary>
+    <div class="vehiclegrid">
+     <label for="evPlate">Kenteken</label><input id="evPlate" readonly placeholder="Neem over uit voertuig">
+     <label for="evMileage">Kilometerstand</label><input id="evMileage" type="number" min="0" step="1" placeholder="km">
+     <label for="evMotorPower">Elektrisch motorvermogen (kW)</label><input id="evMotorPower" type="number" min="0" step="0.1" placeholder="Automatisch indien RDW-gegevens beschikbaar">
+     <label for="evGrossKwh">Bruto accucapaciteit (kWh)</label><input id="evGrossKwh" type="number" min="0" step="0.1" placeholder="Fabrieks-/modelwaarde">
+     <label for="evReferenceKwh">Netto / bruikbare capaciteit (kWh)</label><input id="evReferenceKwh" type="number" min="0" step="0.1" placeholder="Volgens fabrikant / documentatie">
+     <label for="evAcPower">AC-laadvermogen (kW)</label><input id="evAcPower" type="number" min="0" step="0.1" placeholder="kW">
+     <label for="evDcPower">DC-laadvermogen (kW)</label><input id="evDcPower" type="number" min="0" step="0.1" placeholder="kW">
+    </div>
+   </details>
+
+   <details class="evgroup" open><summary>🛣️ Actieradius en verbruik</summary>
+    <div class="vehiclegrid">
+     <label for="evWltp">WLTP-actieradius (km)</label><input id="evWltp" type="number" min="0" step="1" placeholder="km">
+     <label for="evRealRange">Praktische actieradius (km)</label><input id="evRealRange" type="number" min="0" step="1" placeholder="Eigen waarneming">
+     <label for="evConsumption">EV-verbruik (kWh/100 km)</label><input id="evConsumption" type="number" min="0" step="0.1" placeholder="Bijv. gemeten gemiddeld">
+    </div>
+    <div class="evbody">
+     <div class="actions"><button type="button" class="secondary" onclick="calculateEvRange()">Bereken praktische actieradius</button></div>
+     <div class="result" id="evRangeResult" aria-live="polite">Vul bruikbare capaciteit en verbruik in om een indicatie te berekenen.</div>
+     <p class="hint">Een schatting: temperatuur, snelheid, rijstijl en laadverlies beïnvloeden de werkelijke actieradius.</p>
+    </div>
+   </details>
+
+   <details class="evgroup"><summary>🩺 Batterijgezondheid en testgegevens (optioneel)</summary>
+    <div class="evbody"><p class="hint">Vul dit alleen in met gegevens uit een diagnoserapport, OBD-uitlezing of onafhankelijke accutest. Het zijn registratievelden.</p></div>
+    <div class="vehiclegrid">
+     <label for="evMeasuredKwh">Gemeten resterende capaciteit (kWh)</label><input id="evMeasuredKwh" type="number" min="0" step="0.1" placeholder="Uit batterijdiagnose">
+     <label for="evSoh">Batterijgezondheid SOH (%)</label><input id="evSoh" type="number" min="0" max="100" step="0.1" placeholder="Handmatig gemeten / gerapporteerd">
+     <label for="evTestDate">Datum batterijcontrole</label><input id="evTestDate" type="date">
+     <label for="evTestSource">Bron batterijgegevens</label><select id="evTestSource"><option value="">Selecteer bron</option><option>Diagnoserapport</option><option>RDW Open Data</option><option>OpenEV Data – modelspecificaties</option><option>EV Database – modelspecificaties</option><option>VIN-decoder (NHTSA)</option><option>Dealer / fabrikant</option><option>Eigen meting</option><option>Opgegeven door verkoper</option><option>Anders / onbekend</option></select>
+     <label for="evTestMethod">Testmethode / apparatuur</label><input id="evTestMethod" placeholder="Bijv. onafhankelijke SoH-test / OBD-diagnose">
+     <label for="evTester">Testbedrijf / uitvoerder</label><input id="evTester" placeholder="Naam testbedrijf of dealer">
+     <label for="evCellMin">Laagste celspanning (V)</label><input id="evCellMin" type="number" min="0" step="0.001" placeholder="Uit diagnoserapport">
+     <label for="evCellMax">Hoogste celspanning (V)</label><input id="evCellMax" type="number" min="0" step="0.001" placeholder="Uit diagnoserapport">
+     <label for="evBatteryTemp">Batterijtemperatuur (°C)</label><input id="evBatteryTemp" type="number" step="0.1" placeholder="Tijdens de test">
+     <label for="evFaultCodes">Batterij-/BMS-foutcodes</label><textarea id="evFaultCodes" rows="2" placeholder="Geen / codes uit diagnose / niet gecontroleerd"></textarea>
+     <label for="evReportReference">Rapportreferentie</label><input id="evReportReference" placeholder="Rapportnummer of referentie">
+     <label for="evNotes">Opmerkingen</label><textarea id="evNotes" rows="3" placeholder="Meetmethode, omstandigheden en bijzonderheden"></textarea>
+    </div>
+    <div class="evbody">
+     <div class="actions"><button type="button" class="secondary" onclick="calculateEvProfessional()">Verwerk meetgegevens</button></div>
+     <div class="result" id="evProfessionalResult" aria-live="polite">Nog geen professionele meetgegevens verwerkt.</div>
+    </div>
+   </details>
+
+   <div class="actions" style="margin:14px 0 8px"><button type="button" onclick="calculateEvCheck()">Bereken EV-overzicht</button><button type="button" class="secondary" onclick="clearEvCheck()">EV-velden wissen</button></div>
    <div class="result" id="evResult" aria-live="polite">Vul de gemeten of gedocumenteerde gegevens in en bereken het overzicht.</div>
-   <h3 style="margin-top:22px">Laadkosten en vergelijking met benzine</h3>
-   <div class="vehiclegrid">
-    <label for="evElectricityPrice">Laadprijs (€ per kWh)</label><input id="evElectricityPrice" type="number" min="0" step="0.001" placeholder="Gemiddelde laadprijs">
-    <label for="evAnnualKm">Jaarkilometrage (km)</label><input id="evAnnualKm" type="number" min="0" step="100" placeholder="Bijv. 15000">
-    <label for="evPetrolConsumption">Benzineverbruik (liter/100 km)</label><input id="evPetrolConsumption" type="number" min="0" step="0.1" placeholder="Vergelijkbare benzineauto">
-    <label for="evPetrolPrice">Benzineprijs (€ per liter)</label><input id="evPetrolPrice" type="number" min="0" step="0.001" placeholder="Zelf invullen">
-   </div>
-   <div class="actions" style="margin-top:12px"><button type="button" onclick="calculateEvCosts()">Vergelijk energiekosten</button></div>
-   <div class="result" id="evCostResult" aria-live="polite">Vul verbruik, energieprijzen en eventueel jaarkilometrage in.</div>
-   <p class="hint">Kostenberekening op basis van de door jou ingevoerde verbruiken en prijzen. Dit is geen garantie voor werkelijk verbruik of besparing. Belastingen, onderhoud, laadverlies en vaste kosten zijn niet inbegrepen.</p>
+
+   <details class="evgroup" style="margin-top:12px"><summary>€ Laadkosten en vergelijking met benzine</summary>
+    <div class="vehiclegrid">
+     <label for="evElectricityPrice">Laadprijs (€ per kWh)</label><input id="evElectricityPrice" type="number" min="0" step="0.001" placeholder="Gemiddelde laadprijs">
+     <label for="evAnnualKm">Jaarkilometrage (km)</label><input id="evAnnualKm" type="number" min="0" step="100" placeholder="Bijv. 15000">
+     <label for="evPetrolConsumption">Benzineverbruik (liter/100 km)</label><input id="evPetrolConsumption" type="number" min="0" step="0.1" placeholder="Vergelijkbare benzineauto">
+     <label for="evPetrolPrice">Benzineprijs (€ per liter)</label><input id="evPetrolPrice" type="number" min="0" step="0.001" placeholder="Zelf invullen">
+    </div>
+    <div class="evbody">
+     <div class="actions"><button type="button" onclick="calculateEvCosts()">Vergelijk energiekosten</button></div>
+     <div class="result" id="evCostResult" aria-live="polite">Vul verbruik, energieprijzen en eventueel jaarkilometrage in.</div>
+     <p class="hint">Op basis van jouw invoer; geen garantie voor werkelijk verbruik of besparing. Belastingen, onderhoud, laadverlies en vaste kosten zijn niet inbegrepen.</p>
+    </div>
+   </details>
   </div>
  </div>
 </section>
@@ -293,7 +307,7 @@
 <p class="hint" style="text-align:center"><a href="over-ons.html">Over ons</a> · <a href="contact.html">Contact</a> · <a href="privacy.html">Privacy</a></p>
 <p class="hint" style="text-align:center">VVA Check – Vehicle Verification Assistant · Alles over jouw auto. Met één kenteken.</p>
 <p style="text-align:center;margin:10px 0"><button type="button" class="secondary" id="installApp" hidden>📲 Installeer als app</button><span class="hint" id="iosInstallHint" hidden>Installeren op iPhone of iPad: tik op Deel en kies “Zet op beginscherm”.</span></p>
-<section class="panel" id="watDoetVva" style="padding:14px 16px;margin-top:10px"><b>Wat doet VVA Check?</b><ol class="hint" style="margin:6px 0 0;padding-left:20px"><li><b>Kenteken invoeren</b> of een foto van het kenteken maken.</li><li><b>Controleren</b>: APK, terugroepacties, tellerstand en voertuiggegevens uit RDW-bronnen.</li><li><b>Laden</b>: laadpunten in de buurt met live beschikbaarheid en de kosten van een lading voor jouw auto.</li></ol><p class="hint" style="margin:8px 0 0">Koop je een occasion? Lees de <a href="occasion-controleren.html">checklist voor het controleren van een occasion</a>.</p></section>
+<section class="panel" id="watDoetVva" style="padding:14px 16px;margin-top:10px"><b>Wat doet VVA Check?</b><ol class="hint" id="watDoetStappen" style="margin:6px 0 0;padding-left:20px"><li><b>Kenteken invoeren</b> of een foto van het kenteken maken.</li><li><b>Controleren</b>: APK, terugroepacties, tellerstand en voertuiggegevens uit RDW-bronnen.</li><li><b>Laden</b>: laadpunten in de buurt met live beschikbaarheid en de kosten van een lading voor jouw auto.</li></ol><p class="hint" style="margin:8px 0 0">Koop je een occasion? Lees de <a href="occasion-controleren.html">checklist voor het controleren van een occasion</a>.</p></section>
 <section class="panel" style="padding:14px 16px;margin-top:10px"><b>Handige uitleg</b><ul class="hint" style="margin:6px 0 0"><li><a href="apk-uitleg.html">APK uitgelegd: wanneer is keuren verplicht?</a></li><li><a href="terugroepacties.html">Terugroepacties: zo check je een auto</a></li><li><a href="ev-batterij-check.html">EV-batterij check: capaciteit, SoH en actieradius</a></li><li><a href="occasion-controleren.html">Occasion kopen: zo controleer je de auto met een kenteken</a></li><li><a href="laadkosten-uitleg.html">Laadkosten van een elektrische auto: thuis, openbaar en snelladen</a></li><li><a href="wegenbelasting-uitleg.html">Wegenbelasting (motorrijtuigenbelasting): wat bepaalt wat je betaalt?</a></li></ul></section>
 <details class="panel privacy" id="privacy" style="padding:12px 16px;margin-top:10px">
 <summary><b>Privacy</b></summary>

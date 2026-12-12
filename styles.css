@@ -153,3 +153,9 @@ textarea{min-height:75px}
 /* --- Zeven tabs: laatste krijgt de volle breedte --- */
 .tabs .tab:last-child:nth-child(odd){grid-column:1/-1}
 @media (min-width:701px){.tabs .tab:last-child:nth-child(odd){grid-column:auto}.tabs .tab:last-child:nth-child(3n+1){grid-column:1/-1}}
+
+/* EV Check: opgeruimde groepen (zelfde look als de voertuiggroepen) */
+.evgroup{border:1px solid #b8d1ef;border-radius:10px;margin:8px 0;background:#fff}
+.evgroup>summary{padding:12px 14px;font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:center;color:#0452a5}
+.evgroup>.vehiclegrid,.evgroup>.evbody{padding:0 10px 10px}
+.evgroup>.evbody .hint{margin:6px 0 0}
