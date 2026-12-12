@@ -2808,12 +2808,28 @@ try { localStorage.removeItem('vvaAdminCode'); } catch (e) { /* opslag kan geblo
  let point=null,items=[],shown=20,pLabel='';
  const typeLabel=t=>({'multi-storey':'Parkeergarage','underground':'Ondergrondse garage','surface':'Parkeerterrein','street_side':'Straatparkeren','lane':'Straatparkeren'}[t]||'Parkeerplaats');
  function feeOf(t){const f=String(t.fee||'').toLowerCase();if(f==='yes'||t.charge)return 'yes';if(f==='no')return 'no';return ''}
+ function geomRings(e){
+  const ok=p=>p&&p.lat!=null&&p.lon!=null;
+  if(Array.isArray(e.geometry)&&e.geometry.length>1)return [e.geometry.filter(ok)];
+  if(Array.isArray(e.members))return e.members.filter(m=>m.role!=='inner'&&Array.isArray(m.geometry)&&m.geometry.length>1).map(m=>m.geometry.filter(ok));
+  return [];
+ }
+ function elCenter(e){
+  if(e.lat!=null&&e.lon!=null)return {lat:+e.lat,lon:+e.lon};
+  if(e.center&&e.center.lat!=null)return {lat:+e.center.lat,lon:+e.center.lon};
+  const b=e.bounds;if(b&&b.minlat!=null)return {lat:(b.minlat+b.maxlat)/2,lon:(b.minlon+b.maxlon)/2};
+  const pts=[].concat.apply([],geomRings(e));
+  if(pts.length){const la=pts.map(p=>p.lat),lo=pts.map(p=>p.lon);return {lat:(Math.min.apply(null,la)+Math.max.apply(null,la))/2,lon:(Math.min.apply(null,lo)+Math.max.apply(null,lo))/2}}
+  return null;
+ }
  function mapEl(x){
-  const lat=x.lat??(x.center&&x.center.lat),lon=x.lon??(x.center&&x.center.lon);if(lat==null||lon==null)return null;
+  const cc=elCenter(x);if(!cc)return null;const lat=cc.lat,lon=cc.lon;
   const t=x.tags||{};
   if(/^(private|no)$/i.test(t.access||''))return null;
   if(/^(garage_boxes|carports)$/i.test(t.parking||''))return null;
-  return {lat,lon,tags:t,kind:t.parking||'',fee:feeOf(t),distance:haversineKm(point,{lat,lon}),
+  const rings=geomRings(x);let area=0;
+  if(rings.length){const pts=[].concat.apply([],rings),la=pts.map(p=>p.lat),lo=pts.map(p=>p.lon);area=(Math.max.apply(null,la)-Math.min.apply(null,la))*(Math.max.apply(null,lo)-Math.min.apply(null,lo))}
+  return {lat,lon,tags:t,kind:t.parking||'',fee:feeOf(t),distance:haversineKm(point,{lat,lon}),rings,area,
    name:t.name||[typeLabel(t.parking),t['addr:street']].filter(Boolean).join(' ')};
  }
  // ---- Kaarten ----
@@ -2902,7 +2918,22 @@ try { localStorage.removeItem('vvaAdminCode'); } catch (e) { /* opslag kan geblo
  }
  // ---- Laadpunten bij parkeerplekken ----
  let evPending=false,evNote='',evSeq=0;
- const EV_NEAR_M=100,EV_DEDUP_M=60;
+ /* Een laadpunt hoort bij een plek als het erin ligt of hooguit EV_NEAR_M m van de rand (zonder omtrek: EV_NODE_M m van het middelpunt). Elk laadpunt telt maar bij één plek. */
+ const EV_NEAR_M=20,EV_NODE_M=40,EV_DEDUP_M=60;
+ const reachOf=x=>(x.rings&&x.rings.length)?EV_NEAR_M:EV_NODE_M;
+ function segM(ax,ay,bx,by){const dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy;let t=l?(-ax*dx-ay*dy)/l:0;t=Math.max(0,Math.min(1,t));return Math.hypot(ax+t*dx,ay+t*dy)}
+ function metersTo(x,c){
+  const rings=x.rings;
+  if(!rings||!rings.length)return haversineKm(x,c)*1000;
+  const k=Math.cos(c.lat*Math.PI/180)*111320,m=110540;let best=Infinity;
+  rings.forEach(r=>{
+   const P=r.map(p=>[(p.lon-c.lon)*k,(p.lat-c.lat)*m]);
+   const closed=P.length>3&&Math.hypot(P[0][0]-P[P.length-1][0],P[0][1]-P[P.length-1][1])<1;
+   if(closed){let inside=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const xi=P[i][0],yi=P[i][1],xj=P[j][0],yj=P[j][1];if(((yi>0)!==(yj>0))&&(0<(xj-xi)*(0-yi)/(yj-yi)+xi))inside=!inside}if(inside){best=0;return}}
+   for(let i=1;i<P.length;i++){const d=segM(P[i-1][0],P[i-1][1],P[i][0],P[i][1]);if(d<best)best=d}
+  });
+  return best;
+ }
  function osmKwOf(t){
   let best=null;
   Object.keys(t).forEach(k=>{if(/^charging_station:output$|^socket:[a-z0-9_]+:output$/i.test(k)){const m=/([\d.,]+)\s*(kw|w)?/i.exec(String(t[k]));if(m){let n=parseFloat(m[1].replace(',','.'));if(/^w$/i.test(m[2]||'')||n>1000)n=n/1000;if(Number.isFinite(n)&&n>0&&(best==null||n>best))best=n}}});
@@ -2928,14 +2959,8 @@ try { localStorage.removeItem('vvaAdminCode'); } catch (e) { /* opslag kan geblo
     kw:ndwDeepKw(props),free:av.free,total:av.total,updated:av.updated};
   }).filter(Boolean);
  }
- function summarize(x,osmCp,ndw){
-  const near=[];
-  ndw.forEach(n=>{const d=haversineKm(x,n)*1000;if(d<=EV_NEAR_M)near.push({n,d,src:'ndw'})});
-  osmCp.forEach(o=>{
-   const d=haversineKm(x,o)*1000;if(d>EV_NEAR_M)return;
-   const dup=ndw.some(n=>haversineKm(n,o)*1000<=EV_DEDUP_M);
-   if(!dup)near.push({n:o,d,src:'osm'});
-  });
+ function summarize(x,cands){
+  const near=(x._near||[]).map(c=>({n:c.n,src:c.src}));
   let points=0,free=0,total=0,maxKw=null,updated='';const ops=[];
   near.forEach(({n,src})=>{
    if(src==='ndw'){points+=n.total||1;if(n.total!=null){total+=n.total;free+=n.free||0;if(n.updated&&n.updated>updated)updated=n.updated}}
@@ -2947,7 +2972,7 @@ try { localStorage.removeItem('vvaAdminCode'); } catch (e) { /* opslag kan geblo
   let nearest=null;
   if(!near.length){
    let best=Infinity;
-   ndw.concat(osmCp).forEach(c=>{const d=haversineKm(x,c)*1000;if(d<best)best=d});
+   cands.forEach(c=>{const d=metersTo(x,c.n);if(d<best)best=d});
    if(best<Infinity)nearest=Math.round(best);
   }
   return {points,free,total,maxKw,updated,ops,cap,nearest};
@@ -2957,10 +2982,15 @@ try { localStorage.removeItem('vvaAdminCode'); } catch (e) { /* opslag kan geblo
   let ndw=[],note='';
   try{ndw=await fetchNdwAround(pt,radius)}catch(e){note='Live beschikbaarheid (NDW) kon niet worden opgehaald; alleen laadpunten uit OpenStreetMap.'}
   if(seq!==evSeq)return;
-  items.forEach(x=>{x.ev=summarize(x,osmCp,ndw)});
+  const cands=[];
+  ndw.forEach(n=>cands.push({n,src:'ndw'}));
+  osmCp.forEach(o=>{if(!ndw.some(n=>haversineKm(n,o)*1000<=EV_DEDUP_M))cands.push({n:o,src:'osm'})});
+  items.forEach(x=>{x._near=[]});
+  cands.forEach(c=>{let best=null;items.forEach(x=>{const d=metersTo(x,c.n);if(d<=reachOf(x)&&(!best||d<best.d||(d===best.d&&x.area<best.x.area)))best={x:x,d:d}});if(best)best.x._near.push(c)});
+  items.forEach(x=>{x.ev=summarize(x,cands)});
   evPending=false;
   const n=items.filter(x=>x.ev.points>0).length;
-  evNote=(n?n+' met laadpunt bij de plek (binnen '+EV_NEAR_M+' m). ':'Geen plekken met een laadpunt binnen '+EV_NEAR_M+' m. ')+note;
+  evNote=(n?n+' met laadpunt op of direct naast de plek. ':'Geen plekken met een laadpunt op of direct naast de plek. ')+note;
   render();
  }
  function evLine(x){
@@ -2983,10 +3013,10 @@ try { localStorage.removeItem('vvaAdminCode'); } catch (e) { /* opslag kan geblo
   const around='(around:'+Number($('parkRadius').value)+','+point.lat+','+point.lon+')';
   st.textContent='Parkeerplekken worden gezocht…';$('parkResults').innerHTML='';
   try{
-   const d=await fetchOverpass('[out:json][timeout:25];(node'+around+'[amenity=parking];way'+around+'[amenity=parking];relation'+around+'[amenity=parking];node'+around+'[amenity=charging_station];way'+around+'[amenity=charging_station];);out center tags;');
+   const d=await fetchOverpass('[out:json][timeout:25];(node'+around+'[amenity=parking];way'+around+'[amenity=parking];relation'+around+'[amenity=parking];node'+around+'[amenity=charging_station];way'+around+'[amenity=charging_station];);out geom tags;');
    const els=d.elements||[];
    items=els.filter(e=>(e.tags||{}).amenity!=='charging_station').map(mapEl).filter(Boolean).sort((a,b)=>a.distance-b.distance);shown=20;
-   const osmCp=els.filter(e=>(e.tags||{}).amenity==='charging_station').map(e=>{const lat=e.lat??(e.center&&e.center.lat),lon=e.lon??(e.center&&e.center.lon);return lat==null?null:{lat:+lat,lon:+lon,operator:(e.tags||{}).operator||(e.tags||{}).brand||'',points:Number((e.tags||{}).capacity)||1,kw:osmKwOf(e.tags||{})}}).filter(Boolean);
+   const osmCp=els.filter(e=>(e.tags||{}).amenity==='charging_station').map(e=>{const cc=elCenter(e);return !cc?null:{lat:cc.lat,lon:cc.lon,operator:(e.tags||{}).operator||(e.tags||{}).brand||'',points:Number((e.tags||{}).capacity)||1,kw:osmKwOf(e.tags||{})}}).filter(Boolean);
    if(!items.length){st.textContent='Geen parkeerplekken gevonden binnen deze straal in OpenStreetMap. Probeer een grotere straal.';return}
    items.forEach(x=>{x.ev=null});evPending=true;evNote='';
    render();
