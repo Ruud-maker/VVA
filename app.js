@@ -2884,7 +2884,7 @@ try { localStorage.removeItem('vvaAdminCode'); } catch (e) { /* opslag kan geblo
   return '<div class="pk">'+thumbHtml(x)+'<div class="pk-main"><div class="pk-title"><span>'+esc(x.name)+'</span><span class="pk-dist">'+dist+'</span></div>'+
    '<div class="pk-chips">'+chips(x)+'</div>'+(sub?'<div class="pk-sub">'+esc(sub)+'</div>':'')+
    (needAddr?'<div class="pk-sub pk-addr" data-lat="'+x.lat+'" data-lon="'+x.lon+'"></div>':'')+'</div>'+
-   evLine(x)+'<div class="pk-actions"><a class="btn secondary" href="'+route+'" target="_blank" rel="noopener">'+(ios?'Route in Apple Maps':'Route')+'</a></div></div>';
+   evLine(x)+'<div class="pk-actions"><a class="btn secondary" href="'+route+'" target="_blank" rel="noopener">'+(ios?'Route in Apple Maps':'Route in Google Maps')+'</a>'+(ios?'<a class="btn secondary" href="'+g+'" target="_blank" rel="noopener">Route in Google Maps</a>':'')+'</div></div>';
  }
  const addrCache=new Map();
  async function fillAddrs(){
