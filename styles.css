@@ -159,3 +159,21 @@ textarea{min-height:75px}
 .evgroup>summary{padding:12px 14px;font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:center;color:#0452a5}
 .evgroup>.vehiclegrid,.evgroup>.evbody{padding:0 10px 10px}
 .evgroup>.evbody .hint{margin:6px 0 0}
+
+/* Parkeren: overzichtelijke kaarten met kleine kaartfoto */
+.pk{display:grid;grid-template-columns:92px 1fr;gap:6px 12px;padding:10px;border:1px solid #d7e4f4;border-radius:12px;background:#fff;margin:10px 0}
+.pk-thumb{position:relative;display:block;width:92px;height:92px;border-radius:10px;overflow:hidden;background:#e6eef9 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='92' height='92'%3E%3Ctext x='46' y='58' font-size='34' text-anchor='middle'%3E%F0%9F%85%BF%EF%B8%8F%3C/text%3E%3C/svg%3E") center/cover no-repeat}
+.pk-thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.pk-dot{position:absolute;width:10px;height:10px;border-radius:50%;background:#d33;border:2px solid #fff;box-shadow:0 0 3px #0008;box-sizing:content-box;margin:-2px 0 0 -2px}
+.pk-attr{position:absolute;right:2px;bottom:1px;font-size:8px;line-height:1;background:#fffc;color:#333;padding:1px 3px;border-radius:3px}
+.pk-main{min-width:0}
+.pk-title{display:flex;justify-content:space-between;gap:8px;font-weight:700;line-height:1.25}
+.pk-dist{white-space:nowrap;color:#0452a5;font-weight:700}
+.pk-chips{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 2px}
+.pk-chip{font-size:12px;padding:2px 8px;border-radius:999px;background:#edf3fb;color:#27415f}
+.pk-chip.ok{background:#e3f5e9;color:#1b6a35}.pk-chip.bad{background:#eaf0fb;color:#27415f}.pk-chip.warn{background:#fff3d6;color:#7a5a00}
+.pk-sub{font-size:13px;color:#4a5b70;margin-top:3px;overflow-wrap:anywhere}
+.pk-ev{grid-column:1/-1;border-radius:10px;padding:8px 10px;background:#f1f8f3;border:1px solid #cfe8d6;font-size:14px}
+.pk-ev.none{background:#f6f8fb;border-color:#e1e8f2;color:#556;font-size:13px}
+.pk-actions{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.pk-actions a{flex:1 1 140px;text-align:center;min-height:44px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}

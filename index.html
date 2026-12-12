@@ -161,7 +161,7 @@
   <div id="energyVehicleHint" class="hint">Voer eerst een kenteken in om brandstof en voertuigtype te herkennen.</div>
   <div id="energyFilters" class="result" style="margin:10px 0;padding:12px;display:grid;gap:6px">
 <b>Filters</b>
-<label for="energyRadius">Zoekstraal</label><select id="energyRadius"><option value="5">5 km</option><option value="10" selected>10 km</option><option value="25">25 km</option></select>
+<label for="energyRadius">Zoekstraal</label><select id="energyRadius"><option value="2" selected>2 km</option><option value="3">3 km</option><option value="5">5 km</option></select>
 <label for="energySort">Sorteren op</label><select id="energySort"><option value="distance">Afstand</option><option value="power">Vermogen (alleen laadpunten)</option></select>
 <label for="energyMinPower">Minimaal laadvermogen (alleen laadpunten)</label><select id="energyMinPower"><option value="0">Alle</option><option value="22">22 kW of meer</option><option value="50">Snelladen: 50 kW of meer</option><option value="150">Ultrasnel: 150 kW of meer</option></select>
 <label for="energyFree">Beschikbaarheid (alleen laadpunten, live via NDW)</label><select id="energyFree"><option value="all">Alle</option><option value="free">Alleen met een vrije paal</option></select>
@@ -184,12 +184,13 @@
 <div class="result" id="parkSaved">Nog geen locatie bewaard.</div>
 </div></div>
 <div class="panel card"><div class="cardhead">🅿️ Parkeerplekken in de buurt</div><div class="cardbody">
-<p class="hint">Parkeergarages en parkeerterreinen uit OpenStreetMap, met laadpunten (live via NDW) en een indicatie van de prijs per kWh. Geen live bezetting; de gegevens zijn niet overal compleet.</p>
+<p class="hint">Parkeergarages en parkeerterreinen uit OpenStreetMap, met laadpunten erbij (live beschikbaarheid via NDW). Geen live bezetting; de gegevens zijn niet overal compleet.</p>
 <div style="margin:8px 0"><button type="button" class="secondary" id="parkGps">◎ Gebruik mijn GPS-locatie</button></div>
 <label for="parkPlace">Of een plaats of postcode</label><input id="parkPlace" type="text" placeholder="Bijv. Roosendaal of 4701AB"/>
 <div style="margin:8px 0"><button type="button" class="secondary" id="parkPlaceGo">Zoeken</button></div>
 <label for="parkRadius">Zoekstraal</label><select id="parkRadius"><option value="500">500 m</option><option value="1000" selected>1 km</option><option value="2000">2 km</option><option value="5000">5 km</option></select>
 <label for="parkFee">Kosten</label><select id="parkFee"><option value="all">Alle</option><option value="free">Alleen gratis</option><option value="paid">Alleen betaald</option></select>
+<label for="parkSort">Sorteren op</label><select id="parkSort"><option value="distance">Afstand</option><option value="ev">Laadpunt eerst, dan afstand</option></select>
 <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="parkStreet" style="width:auto"/> Ook straatparkeren tonen</label>
 <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="parkEv" style="width:auto"/> Alleen plekken met een laadpunt (bij de parkeerplek)</label>
 <div class="result" id="parkStatus" style="margin-top:8px">Kies een locatie om te zoeken.</div>
@@ -305,6 +306,7 @@
 </div></div></section>
 <section class="panel footer"><div class="actions"><button class="secondary" onclick="window.print()">▤ PDF rapport</button><button class="secondary" onclick="exportCSV()">▦ Excel / CSV export</button><button class="secondary" onclick="exportJSON()">CSV / JSON</button><button class="secondary" onclick="window.print()">▣ Printen</button><button class="secondary" onclick="showTab('dossier',document.querySelectorAll('.tab')[4])">◉ Voorbeeld rapport</button></div><div class="rvg">© RVG</div></section>
 <p class="hint" style="text-align:center"><a href="over-ons.html">Over ons</a> · <a href="contact.html">Contact</a> · <a href="privacy.html">Privacy</a></p>
+<p class="hint" id="appVersion" style="text-align:center;margin:2px 0 10px"><small>Versie 36 · 12-12-2026</small></p>
 <p class="hint" style="text-align:center">VVA Check – Vehicle Verification Assistant · Alles over jouw auto. Met één kenteken.</p>
 <p style="text-align:center;margin:10px 0"><button type="button" class="secondary" id="installApp" hidden>📲 Installeer als app</button><span class="hint" id="iosInstallHint" hidden>Installeren op iPhone of iPad: tik op Deel en kies “Zet op beginscherm”.</span></p>
 <section class="panel" id="watDoetVva" style="padding:14px 16px;margin-top:10px"><b>Wat doet VVA Check?</b><ol class="hint" id="watDoetStappen" style="margin:6px 0 0;padding-left:20px"><li><b>Kenteken invoeren</b> of een foto van het kenteken maken.</li><li><b>Controleren</b>: APK, terugroepacties, tellerstand en voertuiggegevens uit RDW-bronnen.</li><li><b>Laden</b>: laadpunten in de buurt met live beschikbaarheid en de kosten van een lading voor jouw auto.</li></ol><p class="hint" style="margin:8px 0 0">Koop je een occasion? Lees de <a href="occasion-controleren.html">checklist voor het controleren van een occasion</a>.</p></section>
@@ -313,7 +315,7 @@
 <summary><b>Privacy</b></summary>
 <ul class="hint">
 <li><b>Lokaal opgeslagen:</b> dossiers, recent opgezochte voertuigen en instellingen blijven in je eigen browser (localStorage). VVA bewaart ze niet op een server. Zie de <a href="privacy.html">volledige privacyverklaring</a>.</li>
-<li><b>Opzoekingen:</b> een kenteken wordt verstuurd naar de RDW (via de VVA-proxy). Een plaatsnaam of locatie gaat naar OpenStreetMap (Nominatim en Overpass). Prijzen worden opgehaald bij Paalprijs en CBS, laadpuntdata bij NDW (rechtstreeks of via de VVA-proxy). Ontbrekende adressen vult VVA aan via PDOK (Kadaster) met de coördinaten van een laadpunt of tankstation.</li>
+<li><b>Opzoekingen:</b> een kenteken wordt verstuurd naar de RDW (via de VVA-proxy). Een plaatsnaam of locatie gaat naar OpenStreetMap (Nominatim en Overpass). Prijzen worden opgehaald bij Paalprijs en CBS, laadpuntdata bij NDW (rechtstreeks of via de VVA-proxy). Ontbrekende adressen vult VVA aan via PDOK (Kadaster) met de coördinaten van een laadpunt, tankstation of parkeerplek. Bij parkeerplekken toont VVA een klein kaartbeeld: de coördinaten van die plek gaan daarvoor naar Google Maps (Street View of kaart) of als terugval naar de OpenStreetMap-tegelserver.</li>
 <li><b>Kentekenfoto:</b> alleen als je zelf een foto maakt of kiest, wordt die verstuurd naar de VVA AI-koppeling en vandaar naar OpenAI om het kenteken te lezen.</li>
 <li><b>Advertenties:</b> Google AdSense wordt pas geladen nadat je toestemming geeft. <button type="button" class="secondary" id="cookieSettings" style="padding:4px 10px">Privacy- en cookie-instellingen</button></li>
 </ul>
