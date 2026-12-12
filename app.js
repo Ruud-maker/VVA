@@ -527,6 +527,19 @@ function clearEnergyResults(message){
 }
 let energyPoint=null;
 let energyGpsAttempted=false;
+/* GPS-helper: eerst een snelle, grove meting (wifi/mobiel, max. 1 minuut oud); lukt dat niet, dan een nauwkeurige. Bij geweigerde toestemming meteen stoppen. */
+function vvaGetPosition(ok,fail){
+ if(!navigator.geolocation){fail({code:0});return}
+ navigator.geolocation.getCurrentPosition(ok,e1=>{
+  if(e1&&e1.code===1){fail(e1);return}
+  navigator.geolocation.getCurrentPosition(ok,fail,{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+ },{enableHighAccuracy:false,timeout:8000,maximumAge:60000});
+}
+function vvaGpsError(err){
+ if(err&&err.code===1)return 'Geen toestemming voor GPS. Op een iPhone: Instellingen → Privacy en beveiliging → Locatievoorzieningen → Safari-websites → “Tijdens gebruik”.';
+ if(err&&err.code===3)return 'GPS reageerde niet op tijd. Probeer het buiten of vul een plaats of postcode in.';
+ return 'GPS kon de locatie niet bepalen. Vul een plaats of postcode in.';
+}
 async function fetchOverpass(query){
  const endpoints=[
   'https://ovp.dresel.systems/api/interpreter',
@@ -592,16 +605,18 @@ function useMyLocation(automatic=false){
  const st=$('energyStatus');
  if(!navigator.geolocation){st.textContent='GPS wordt niet ondersteund. Vul hieronder een plaats of postcode in.';return}
  st.textContent=automatic?'VVA vraagt toestemming voor je locatie. Sta locatiegebruik toe om automatisch te zoeken…':'Toestemming voor locatie wordt gevraagd…';
- navigator.geolocation.getCurrentPosition(pos=>{
+ vvaGetPosition(pos=>{
   energyPoint={lat:pos.coords.latitude,lon:pos.coords.longitude};
-  st.textContent='Locatie gevonden. Tankstations en laadpunten worden automatisch gezocht…';
+  const li=$('energyLocation');if(li)li.value='';
+  st.textContent='Locatie gevonden'+(pos.coords.accuracy?' (ongeveer '+Math.round(pos.coords.accuracy)+' m nauwkeurig)':'')+'. Tankstations en laadpunten worden gezocht…';
   addGoogleMapsLocationButton();
   searchEnergyNearby();
  },err=>{
-  st.textContent=(err.code===1?'Geen toestemming voor GPS.':'GPS kon de locatie niet bepalen.')+' Je kunt ook handmatig een plaats of postcode invoeren.';
- },{enableHighAccuracy:true,timeout:15000,maximumAge:300000});
+  clearEnergyResults();
+  st.textContent=vvaGpsError(err);
+ });
 }
-async function searchEnergyByText(){clearEnergyResults('Nieuwe locatie wordt opgezocht…');const q=v('energyLocation').trim();try{localStorage.setItem('vva_energy_location',q)}catch(e){console.debug('[VVA]',e)}if(!q){$('energyStatus').textContent='Vul een plaats of postcode in.';return}const pc=q.replace(/\\s/g,'').toUpperCase();if(/^\\d/.test(pc)&&!/^\\d{4}[A-Z]{2}$/.test(pc)){$('energyStatus').textContent='Vul een Nederlandse postcode van 6 tekens in, bijvoorbeeld 4701AB (4 cijfers en 2 letters), of een plaatsnaam.';return}$('energyStatus').textContent='Locatie wordt opgezocht…';try{const url='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=nl&q='+encodeURIComponent(q);const r=await fetch(url,{headers:{'Accept':'application/json'}});if(!r.ok)throw Error('Locatiezoekdienst niet bereikbaar');const a=await r.json();if(!a.length)throw Error('Geen locatie gevonden');energyPoint={lat:Number(a[0].lat),lon:Number(a[0].lon)};$('energyStatus').textContent='Locatie gevonden: '+a[0].display_name;addGoogleMapsLocationButton();await searchEnergyNearby()}catch(e){$('energyStatus').textContent='Locatie zoeken mislukt: '+e.message;}}
+async function searchEnergyByText(){const q0=v('energyLocation').trim();if(!q0&&energyPoint){$('energyStatus').textContent='Opnieuw zoeken rond je huidige locatie…';await searchEnergyNearby();return}clearEnergyResults('Nieuwe locatie wordt opgezocht…');const q=v('energyLocation').trim();try{localStorage.setItem('vva_energy_location',q)}catch(e){console.debug('[VVA]',e)}if(!q){$('energyStatus').textContent='Vul een plaats of postcode in.';return}const pc=q.replace(/\\s/g,'').toUpperCase();if(/^\\d/.test(pc)&&!/^\\d{4}[A-Z]{2}$/.test(pc)){$('energyStatus').textContent='Vul een Nederlandse postcode van 6 tekens in, bijvoorbeeld 4701AB (4 cijfers en 2 letters), of een plaatsnaam.';return}$('energyStatus').textContent='Locatie wordt opgezocht…';try{const url='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=nl&q='+encodeURIComponent(q);const r=await fetch(url,{headers:{'Accept':'application/json'}});if(!r.ok)throw Error('Locatiezoekdienst niet bereikbaar');const a=await r.json();if(!a.length)throw Error('Geen locatie gevonden');energyPoint={lat:Number(a[0].lat),lon:Number(a[0].lon)};$('energyStatus').textContent='Locatie gevonden: '+a[0].display_name;addGoogleMapsLocationButton();await searchEnergyNearby()}catch(e){$('energyStatus').textContent='Locatie zoeken mislukt: '+e.message;}}
 
 async function getChargingPriceSummary(){
  const box=$('chargingPriceSummary');box.style.display='none';box.innerHTML='';
@@ -2805,7 +2820,7 @@ try { localStorage.removeItem('vvaAdminCode'); } catch (e) { /* opslag kan geblo
   },err=>{st.textContent=err.code===1?'Geen toestemming voor GPS. Sta locatie toe in de instellingen van je browser.':'GPS kon de locatie niet bepalen. Probeer het buiten of nogmaals.'},{enableHighAccuracy:true,timeout:20000,maximumAge:0});
  }
  // ---- Parkeerplekken zoeken ----
- let point=null,items=[],shown=20,pLabel='';
+ let point=null,items=[],shown=20,pLabel='',searchSeq=0;
  const typeLabel=t=>({'multi-storey':'Parkeergarage','underground':'Ondergrondse garage','surface':'Parkeerterrein','street_side':'Straatparkeren','lane':'Straatparkeren'}[t]||'Parkeerplaats');
  function feeOf(t){const f=String(t.fee||'').toLowerCase();if(f==='yes'||t.charge)return 'yes';if(f==='no')return 'no';return ''}
  function geomRings(e){
@@ -3011,9 +3026,11 @@ try { localStorage.removeItem('vvaAdminCode'); } catch (e) { /* opslag kan geblo
  async function search(){
   const st=$('parkStatus');if(!point){st.textContent='Kies eerst een locatie.';return}
   const around='(around:'+Number($('parkRadius').value)+','+point.lat+','+point.lon+')';
+  const mySeq=++searchSeq;
   st.textContent='Parkeerplekken worden gezocht…';$('parkResults').innerHTML='';
   try{
    const d=await fetchOverpass('[out:json][timeout:25];(node'+around+'[amenity=parking];way'+around+'[amenity=parking];relation'+around+'[amenity=parking];node'+around+'[amenity=charging_station];way'+around+'[amenity=charging_station];);out geom tags;');
+   if(mySeq!==searchSeq)return;
    const els=d.elements||[];
    items=els.filter(e=>(e.tags||{}).amenity!=='charging_station').map(mapEl).filter(Boolean).sort((a,b)=>a.distance-b.distance);shown=20;
    const osmCp=els.filter(e=>(e.tags||{}).amenity==='charging_station').map(e=>{const cc=elCenter(e);return !cc?null:{lat:cc.lat,lon:cc.lon,operator:(e.tags||{}).operator||(e.tags||{}).brand||'',points:Number((e.tags||{}).capacity)||1,kw:osmKwOf(e.tags||{})}}).filter(Boolean);
@@ -3021,16 +3038,16 @@ try { localStorage.removeItem('vvaAdminCode'); } catch (e) { /* opslag kan geblo
    items.forEach(x=>{x.ev=null});evPending=true;evNote='';
    render();
    enrichEv(osmCp,++evSeq);
-  }catch(e){st.textContent='OpenStreetMap kon de lijst niet laden: '+e.message}
+  }catch(e){if(mySeq===searchSeq)st.textContent='OpenStreetMap kon de lijst niet laden: '+e.message}
  }
  function gps(){
   const st=$('parkStatus');if(!navigator.geolocation){st.textContent='GPS wordt niet ondersteund. Vul een plaats of postcode in.';return}
   st.textContent='Locatie wordt bepaald…';
-  navigator.geolocation.getCurrentPosition(pos=>{point={lat:pos.coords.latitude,lon:pos.coords.longitude};pLabel='jouw locatie';search()},
-   err=>{st.textContent=(err.code===1?'Geen toestemming voor GPS.':'GPS kon de locatie niet bepalen.')+' Je kunt ook een plaats of postcode invullen.'},{enableHighAccuracy:true,timeout:15000,maximumAge:300000});
+  vvaGetPosition(pos=>{point={lat:pos.coords.latitude,lon:pos.coords.longitude};pLabel='jouw locatie';const pl=$('parkPlace');if(pl)pl.value='';st.textContent='Locatie gevonden'+(pos.coords.accuracy?' (ongeveer '+Math.round(pos.coords.accuracy)+' m nauwkeurig)':'')+'. Parkeerplekken worden gezocht…';search()},
+   err=>{st.textContent=vvaGpsError(err)});
  }
  async function place(){
-  const q=($('parkPlace').value||'').trim(),st=$('parkStatus');if(!q){st.textContent='Vul een plaats of postcode in.';return}
+  const q=($('parkPlace').value||'').trim(),st=$('parkStatus');if(!q){if(point){search();return}st.textContent='Vul een plaats of postcode in, of tik op “Gebruik mijn GPS-locatie”.';return}
   st.textContent='Locatie wordt opgezocht…';
   try{
    const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=nl&q='+encodeURIComponent(q));
