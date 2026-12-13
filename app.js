@@ -2219,8 +2219,9 @@ function calculateEvRange(){
 function calculateEvCosts(){
  const kwh=n('evConsumption'),ep=n('evElectricityPrice'),litres=n('evPetrolConsumption'),pp=n('evPetrolPrice'),annual=n('evAnnualKm');
  if(!(kwh>0&&ep>0&&litres>0&&pp>0)){alert('Vul EV-verbruik, laadprijs, benzineverbruik en benzineprijs groter dan nul in.');return}
- const ev=kwh/100*ep,petrol=litres/100*pp,diff=petrol-ev;
- let html='Elektrisch: <b>'+money(ev)+'</b> per 100 km<br>Benzine: <b>'+money(petrol)+'</b> per 100 km<br>Verschil: '+(diff>=0?'elektrisch goedkoper met ':'elektrisch duurder met ')+ '<b>'+money(Math.abs(diff))+'</b> per 100 km';
+ const ev=kwh*ep,petrol=litres*pp,diff=petrol-ev; /* kosten per 100 km = verbruik per 100 km × prijs */
+ const nl1=x=>x.toLocaleString('nl-NL',{maximumFractionDigits:3});
+ let html='Elektrisch: <b>'+money(ev)+'</b> per 100 km <small>('+nl1(kwh)+' kWh/100 km × '+money(ep)+')</small><br>Benzine: <b>'+money(petrol)+'</b> per 100 km <small>('+nl1(litres)+' l/100 km × '+money(pp)+')</small><br>Verschil: '+(diff>=0?'elektrisch goedkoper met ':'elektrisch duurder met ')+ '<b>'+money(Math.abs(diff))+'</b> per 100 km';
  if(annual>0)html+='<hr>Indicatief per jaar ('+annual.toLocaleString('nl-NL')+' km):<br>Elektrisch: '+money(ev*annual/100)+'<br>Benzine: '+money(petrol*annual/100)+'<br>Verschil: <b>'+money(Math.abs(diff)*annual/100)+'</b>';
  $('evCostResult').innerHTML=html+'<br><small>Gebaseerd op uitsluitend de ingevulde prijzen en verbruiken; geen rekening gehouden met laadverlies, onderhoud, belasting of vaste kosten.</small>';
 }
