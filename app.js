@@ -2217,15 +2217,17 @@ function calculateEvRange(){
  $('evRangeResult').innerHTML='Berekende actieradius: <b>'+Math.round(range).toLocaleString('nl-NL')+' km</b><br>Gebruikte capaciteit: '+capacity.toLocaleString('nl-NL',{maximumFractionDigits:1})+' kWh · Verbruik: '+consumption.toLocaleString('nl-NL')+' kWh/100 km<hr><small>Rekenkundige indicatie op basis van ingevoerde waarden; geen WLTP-waarde of garantie voor de praktijk.</small>';
 }
 function calculateEvCosts(){
- const kwh=n('evConsumption'),ep=n('evElectricityPrice'),litres=n('evPetrolConsumption'),pp=n('evPetrolPrice'),annual=n('evAnnualKm');
- if(!(kwh>0&&ep>0&&litres>0&&pp>0)){alert('Vul EV-verbruik, laadprijs, benzineverbruik en benzineprijs groter dan nul in.');return}
+ if(!v('evCostConsumption')&&v('evConsumption'))$('evCostConsumption').value=v('evConsumption');
+ const kwh=n('evCostConsumption'),ep=n('evElectricityPrice'),litres=n('evPetrolConsumption'),pp=n('evPetrolPrice'),annual=n('evAnnualKm');
+ const missing=[];if(!(kwh>0))missing.push('EV-verbruik');if(!(ep>0))missing.push('laadprijs');if(!(litres>0))missing.push('benzineverbruik');if(!(pp>0))missing.push('benzineprijs');
+ if(missing.length){$('evCostResult').innerHTML='Vul nog in (groter dan nul): <b>'+missing.join(', ')+'</b>.';return}
  const ev=kwh*ep,petrol=litres*pp,diff=petrol-ev; /* kosten per 100 km = verbruik per 100 km × prijs */
  const nl1=x=>x.toLocaleString('nl-NL',{maximumFractionDigits:3});
  let html='Elektrisch: <b>'+money(ev)+'</b> per 100 km <small>('+nl1(kwh)+' kWh/100 km × '+money(ep)+')</small><br>Benzine: <b>'+money(petrol)+'</b> per 100 km <small>('+nl1(litres)+' l/100 km × '+money(pp)+')</small><br>Verschil: '+(diff>=0?'elektrisch goedkoper met ':'elektrisch duurder met ')+ '<b>'+money(Math.abs(diff))+'</b> per 100 km';
  if(annual>0)html+='<hr>Indicatief per jaar ('+annual.toLocaleString('nl-NL')+' km):<br>Elektrisch: '+money(ev*annual/100)+'<br>Benzine: '+money(petrol*annual/100)+'<br>Verschil: <b>'+money(Math.abs(diff)*annual/100)+'</b>';
  $('evCostResult').innerHTML=html+'<br><small>Gebaseerd op uitsluitend de ingevulde prijzen en verbruiken; geen rekening gehouden met laadverlies, onderhoud, belasting of vaste kosten.</small>';
 }
-function clearEvCheck(){['evPlate','evMileage','evMotorPower','evGrossKwh','evReferenceKwh','evMeasuredKwh','evSoh','evWltp','evRealRange','evConsumption','evAcPower','evDcPower','evTestDate','evTestSource','evNotes','evElectricityPrice','evAnnualKm','evPetrolConsumption','evPetrolPrice','evTestMethod','evTester','evCellMin','evCellMax','evBatteryTemp','evFaultCodes','evReportReference'].forEach(id=>{if($(id))$(id).value=''});$('evResult').textContent='EV-velden gewist.';$('evCostResult').textContent='Vul verbruik, energieprijzen en eventueel jaarkilometrage in.';$('evProfessionalResult').textContent='Nog geen professionele meetgegevens verwerkt.';$('evRangeResult').textContent='Vul bruikbare capaciteit en verbruik in om een indicatie te berekenen.';}
+function clearEvCheck(){['evCostConsumption','evPlate','evMileage','evMotorPower','evGrossKwh','evReferenceKwh','evMeasuredKwh','evSoh','evWltp','evRealRange','evConsumption','evAcPower','evDcPower','evTestDate','evTestSource','evNotes','evElectricityPrice','evAnnualKm','evPetrolConsumption','evPetrolPrice','evTestMethod','evTester','evCellMin','evCellMax','evBatteryTemp','evFaultCodes','evReportReference'].forEach(id=>{if($(id))$(id).value=''});$('evResult').textContent='EV-velden gewist.';$('evCostResult').textContent='Vul verbruik, energieprijzen en eventueel jaarkilometrage in.';$('evProfessionalResult').textContent='Nog geen professionele meetgegevens verwerkt.';$('evRangeResult').textContent='Vul bruikbare capaciteit en verbruik in om een indicatie te berekenen.';}
 function copyVehicleToValuation(){
  $('valuationPlate').value=v('plate');
  if(v('km'))$('valuationMileage').value=v('km');
