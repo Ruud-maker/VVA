@@ -10,7 +10,7 @@
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#eaf2fc",
-  "theme_color": "#0756a5",
+  "theme_color": "#0B1B3A",
   "categories": ["automotive", "utilities"],
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },

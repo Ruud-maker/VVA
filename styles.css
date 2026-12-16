@@ -186,3 +186,37 @@ textarea{min-height:75px}
 .panel.intro{padding:10px 16px!important}
 .panel.intro details.more{margin:2px 0 0;padding:0}
 .panel.intro details.more>summary{padding:2px 0;margin:0}
+
+/* ===== v47: nieuwe lay-out (donkerblauw + turquoise) ===== */
+:root{--ink:#0B1B3A;--navy:#0B1B3A;--accent:#22D3C5;--muted:#52627F;--soft:#E1E8F2;--surf:#F3F6FB}
+body{background:var(--surf);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+h1,h2,h3,.cardhead,.tab,.brand .bn{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.hero{height:auto!important;min-height:0!important;aspect-ratio:auto!important;background:linear-gradient(160deg,#0B1B3A 0%,#12306B 65%,#1B4C9C 100%)!important;padding:0 16px}
+.heroin{max-width:1500px;margin:0 auto;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 0}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none}
+.brand .mark{width:38px;height:38px;border-radius:11px;background:var(--accent);display:flex;align-items:center;justify-content:center}
+.brand .bn{font-weight:800;font-size:22px;color:#fff;letter-spacing:-.01em}
+.slogan{color:#C3D0E8;font-size:14px;flex:1 1 auto}
+.herolink{color:#fff;text-decoration:none;font-weight:600;font-size:14px;min-height:44px;padding:0 18px;border:1px solid #3B5A93;border-radius:22px;display:inline-flex;align-items:center}
+.herolink:hover{background:#12306B}
+@media(max-width:560px){.slogan{order:3;flex-basis:100%;margin-top:-6px;padding-left:48px}.heroin{padding:12px 0}}
+.panel{border:1px solid var(--soft);border-radius:20px;box-shadow:0 2px 14px rgba(11,27,58,.07)}
+.panel.intro h1{font-size:24px!important;line-height:1.15;color:var(--ink);letter-spacing:-.01em}
+.cardhead{background:none;color:var(--ink);font-size:19px;font-weight:800;padding:14px 16px 6px;letter-spacing:-.01em}
+.cardbody{padding:6px 16px 16px}
+button,.btn{background:var(--accent);color:var(--ink);border-radius:12px;padding:11px 16px;font-weight:700}
+button:hover,.btn:hover{filter:brightness(.95)}
+button.secondary,.btn.secondary{background:#fff;color:var(--ink);border:1px solid #D5DEEC}
+.plate-photo-actions .plate-camera-btn{background:linear-gradient(135deg,#12306B,#0B1B3A);color:#fff;border:0;box-shadow:0 4px 12px rgba(11,27,58,.2)}
+.plate-photo-actions .plate-upload-btn{background:#fff;color:var(--ink);border:1px solid #D5DEEC}
+.tabs{gap:8px}
+.tab{background:#fff;color:var(--ink);border:1px solid #D5DEEC;border-radius:24px;padding:11px 8px;box-shadow:none;font-weight:600}
+.tab.active,.tab[aria-selected="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.vehiclegrid label,.rowfield label{background:#EAF0F9;color:var(--ink)}
+.result{background:#F3F6FB;border-color:var(--soft);border-radius:14px}
+.result .total{background:#DDF8F4;color:#0B5A53;border-radius:10px}
+.status{background:#EAF0F9;color:#27406B;border-radius:10px}
+input,select,textarea{border-color:#C9D5E6;border-radius:10px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);border-color:#0B1B3A}
+.hint{color:var(--muted)}
+details.more>summary{color:#1B4C9C;font-weight:600}

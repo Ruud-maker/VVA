@@ -1,12 +1,11 @@
 <!doctype html>
 <html lang="nl"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/>
-<meta content="#0756a5" name="theme-color"/>
+<meta content="#0B1B3A" name="theme-color"/>
 <link rel="stylesheet" href="styles.css"/><meta name="description" content="VVA Check voor elektrische auto’s: voer een kenteken in, zie APK en terugroepacties, bereken laadkosten, zoek laadpunten met live beschikbaarheid en vind parkeerplekken met een laadpunt."/>
 <meta property="og:type" content="website"/><meta property="og:locale" content="nl_NL"/>
 <meta property="og:title" content="VVA Check – elektrische auto checken met je kenteken"/>
 <meta property="og:description" content="Elektrische auto checken met je kenteken: APK, terugroepacties, laadkosten, laadpunten met live beschikbaarheid en parkeren met laadpaal."/>
 <link rel="icon" type="image/png" href="icons/favicon-64.png"/>
-<link rel="preload" as="image" href="hero.webp"/>
 <link rel="manifest" href="manifest.webmanifest"/>
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png"/>
 <meta name="mobile-web-app-capable" content="yes"/><meta name="apple-mobile-web-app-capable" content="yes"/>
@@ -16,7 +15,7 @@
 <title>VVA Check – elektrische auto checken met je kenteken</title>
 
 </head><body>
-<header aria-label="VVA Check – Vehicle Verification Assistant, met Nederlandse molen, zon en Volvo EX30" class="hero"></header>
+<header aria-label="VVA Check – Vehicle Verification Assistant" class="hero"><div class="heroin"><a class="brand" href="./" aria-label="VVA Check, naar het begin"><span class="mark" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="#0B1B3A"><path d="M13.5 2 5 13.5h6L10 22l9-12h-6z"/></svg></span><span class="bn">VVA Check</span></a><span class="slogan">Alles over jouw EV. Met één kenteken.</span><a class="herolink" href="uitleg.html">Uitleg</a></div></header>
 <main>
 <noscript><section class="panel" style="padding:16px"><h1 style="font-size:22px;margin:0 0 8px">VVA Check – Vehicle Verification Assistant voor elektrische auto’s</h1><p>Haal RDW-gegevens op met een kenteken, controleer APK en terugroepacties, bereken de laadkosten van een elektrische auto en vergelijk ze met benzine, zoek laadpunten met live beschikbaarheid en vind parkeerplekken met een laadpunt. Voor de rekentools is JavaScript nodig; zet dat aan in je browser. Lees ondertussen onze <a href="uitleg.html">uitleg</a>: <a href="apk-uitleg.html">APK</a>, <a href="terugroepacties.html">terugroepacties</a> en <a href="ev-batterij-check.html">EV-batterij</a>.</p></section></noscript>
 <section class="panel intro" style="padding:12px 16px;margin-bottom:10px"><h1 style="font-size:20px;margin:0 0 4px">Controleer een elektrische auto met alleen het kenteken</h1><p class="hint" style="margin:0">Zie direct APK, terugroepacties en de gegevens van de RDW. Kies de uitvoering, reken de laadkosten uit en vind laadpunten met live beschikbaarheid en parkeerplekken met een laadpunt. Ook voor andere auto’s werken de kentekencheck, APK en terugroepacties. <a href="uitleg.html">Lees de uitleg</a>.</p></section>
@@ -305,7 +304,7 @@
 </div></div></section>
 <section class="panel footer"><div class="actions"><button class="secondary" onclick="window.print()">▤ PDF rapport</button><button class="secondary" onclick="exportCSV()">▦ Excel / CSV export</button><button class="secondary" onclick="exportJSON()">CSV / JSON</button><button class="secondary" onclick="window.print()">▣ Printen</button><button class="secondary" onclick="showTab('dossier',document.querySelectorAll('.tab')[4])">◉ Voorbeeld rapport</button></div><div class="rvg">© RVG</div></section>
 <p class="hint" style="text-align:center"><a href="uitleg.html">Alle uitleg</a> · <a href="nieuw.html">Wat is er nieuw</a> · <a href="over-ons.html">Over ons</a> · <a href="contact.html">Contact</a> · <a href="privacy.html">Privacy</a></p>
-<p class="hint" id="appVersion" style="text-align:center;margin:2px 0 10px"><small>Versie 46 · 16-12-2026</small></p>
+<p class="hint" id="appVersion" style="text-align:center;margin:2px 0 10px"><small>Versie 47 · 16-12-2026</small></p>
 <p class="hint" style="text-align:center">VVA Check – Vehicle Verification Assistant · Alles over jouw auto. Met één kenteken.</p>
 <p style="text-align:center;margin:10px 0"><button type="button" class="secondary" id="installApp" hidden>📲 Installeer als app</button><span class="hint" id="iosInstallHint" hidden>Installeren op iPhone of iPad: tik op Deel en kies “Zet op beginscherm”.</span></p>
 <section class="panel" id="watDoetVva" style="padding:14px 16px;margin-top:10px"><b>Wat doet VVA Check?</b><ol class="hint" id="watDoetStappen" style="margin:6px 0 0;padding-left:20px"><li><b>Kenteken invoeren</b> of een foto van het kenteken maken.</li><li><b>Controleren</b>: APK, terugroepacties, tellerstand en voertuiggegevens uit RDW-bronnen.</li><li><b>Laden</b>: laadpunten in de buurt met live beschikbaarheid en de kosten van een lading voor jouw auto.</li></ol><p class="hint" style="margin:8px 0 0">Koop je een occasion? Lees de <a href="occasion-controleren.html">checklist voor het controleren van een occasion</a>.</p></section>
