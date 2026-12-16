@@ -220,3 +220,18 @@ input,select,textarea{border-color:#C9D5E6;border-radius:10px}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);border-color:#0B1B3A}
 .hint{color:var(--muted)}
 details.more>summary{color:#1B4C9C;font-weight:600}
+
+/* v48: Volvo in de kop */
+.hero{position:relative;padding-bottom:0!important;min-height:170px!important;overflow:visible}
+.hero .heroin{position:relative;z-index:3}
+.hero .slogan{flex:1 1 100%;order:3;font-size:21px;font-weight:700;color:#fff;max-width:52%;line-height:1.25;margin:14px 0 0}
+.herocar{position:absolute;right:max(12px,calc((100% - 1500px)/2 + 12px));bottom:-34px;height:196px;width:auto;z-index:4;pointer-events:none;filter:drop-shadow(0 14px 18px rgba(0,0,0,.35))}
+main{padding-top:42px}
+@media(max-width:560px){.hero{min-height:200px!important}.herocar{height:128px;bottom:-30px;right:8px}.hero .slogan{font-size:17px;max-width:48%;padding-left:0;margin:10px 0 0;order:3}main{padding-top:36px}}
+@media print{.herocar{display:none}}
+/* v48b: auto volledig binnen de blauwe kop */
+.hero{min-height:215px!important}
+.herocar{bottom:0!important;height:190px;filter:none}
+main{padding-top:14px!important}
+@media(max-width:560px){.hero{min-height:190px!important}.herocar{height:130px;bottom:0!important}main{padding-top:12px!important}}
+@media(max-width:560px){.hero .slogan{max-width:44%;font-size:16px}}
