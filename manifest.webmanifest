@@ -2,7 +2,7 @@
   "id": "./",
   "name": "VVA Check – Vehicle Verification Assistant",
   "short_name": "VVA Check",
-  "description": "Voertuiggegevens met een kenteken, terugroepacties, marktprijzen en EV-check.",
+  "description": "Elektrische auto checken met een kenteken: APK, terugroepacties, laadkosten, laadpunten met live beschikbaarheid en parkeren met laadpaal.",
   "lang": "nl",
   "dir": "ltr",
   "start_url": "./",

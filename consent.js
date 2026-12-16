@@ -26,11 +26,10 @@
   var d = document.createElement('div');
   d.className = 'consent'; d.id = 'consentBanner'; d.setAttribute('role', 'dialog');
   d.setAttribute('aria-label', 'Cookie-toestemming');
-  d.innerHTML = '<p>VVA Check toont advertenties via Google AdSense. Daarvoor kan Google cookies of vergelijkbare technieken gebruiken. Dat gebeurt alleen als je toestemming geeft. Zonder toestemming werkt de app gewoon.</p>' +
+  d.innerHTML = '<p>VVA Check toont advertenties via Google AdSense. Cookies worden alleen met jouw toestemming gebruikt. De app werkt ook zonder.</p>' +
    '<div class="actions"><button type="button" class="secondary" data-c="denied">Weigeren</button><button type="button" class="secondary" data-c="granted">Accepteren</button></div>';
   d.addEventListener('click', function(e){ var c = e.target && e.target.getAttribute && e.target.getAttribute('data-c'); if(c) choose(c); });
   document.body.appendChild(d);
-  var first = d.querySelector('button'); if(first) first.focus();
  }
 
  if(USE_GOOGLE_CMP){

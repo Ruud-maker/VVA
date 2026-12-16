@@ -1,4 +1,4 @@
-body{margin:0;background:#eaf2fc;color:#10234b;font:17px/1.6 Arial,Helvetica,sans-serif}
+body{margin:0;background:#eaf2fc;color:#10234b;font:16px/1.55 Arial,Helvetica,sans-serif}
 header,main,footer{max-width:760px;margin:0 auto;padding:14px 16px}header{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
 header a.b{font-weight:700;color:#0452a5;text-decoration:none;font-size:20px}main{background:#fff;border:1px solid #b9d2f2;border-radius:14px}
 h1{font-size:28px;line-height:1.2;margin:.3em 0}h2{font-size:21px;margin:1.4em 0 .3em;color:#0452a5}a{color:#0652a5}
@@ -8,3 +8,13 @@ footer{font-size:15px;text-align:center;color:#34507d}.f a{white-space:nowrap}
 h3{font-size:18px;margin:1em 0 .2em}.hn{display:flex;gap:16px;flex-wrap:wrap;align-items:center}.hn a{font-weight:700;text-decoration:none}table{border-collapse:collapse;width:100%;font-size:15px;margin:.6em 0}th,td{border:1px solid #b9d2f2;padding:6px 8px;text-align:left;vertical-align:top}th{background:#eaf2fc}@media(max-width:560px){table{font-size:14px}th,td{padding:5px 6px}}@media(prefers-color-scheme:dark){th,td{border-color:#2b4378}th{background:#1c3160}}.z{margin-top:1.2em}ol,ul{padding-left:1.3em}li{margin:.3em 0}
 
 .tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+
+/* v46 */
+h1{font-size:26px}.ico{font-size:34px;line-height:1;margin:2px 0 0}
+main{padding:16px 18px}
+.uc-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0;margin:.6em 0;list-style:none}
+.uc{display:flex;flex-direction:column;gap:3px;padding:12px;border:1px solid #b9d2f2;border-radius:12px;background:#f4f8ff;text-decoration:none;color:inherit;height:100%;box-sizing:border-box}
+.uc .ui{font-size:26px;line-height:1}.uc b{color:#0452a5;font-size:16px;line-height:1.25}.uc small{font-size:13.5px;line-height:1.4;color:#34507d}
+.uc:hover{border-color:#0876cf;background:#eaf4ff}
+@media(max-width:560px){.uc-grid{grid-template-columns:1fr}.uc{flex-direction:row;align-items:flex-start;gap:12px}.uc .ui{flex:none}.uc .tx{display:flex;flex-direction:column;gap:2px}}
+@media(prefers-color-scheme:dark){.uc{background:#1a2f5c;border-color:#2b4378}.uc b{color:#8cc5ff}.uc small{color:#a9bbd8}.uc:hover{background:#21396b}}

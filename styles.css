@@ -177,3 +177,12 @@ textarea{min-height:75px}
 .pk-ev.none{background:#f6f8fb;border-color:#e1e8f2;color:#556;font-size:13px}
 .pk-actions{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
 .pk-actions a{flex:1 1 140px;text-align:center;min-height:44px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
+
+/* v46: compactere cookiebanner en introkaart */
+.consent{padding:12px 14px;font-size:14px;border-radius:12px}
+.consent p{margin:0 0 8px;line-height:1.35;font-size:14px}
+.consent button{flex:1 1 110px;padding:9px 10px;font-size:15px;min-height:0}
+.consent button:focus:not(:focus-visible){outline:none;box-shadow:none}
+.panel.intro{padding:10px 16px!important}
+.panel.intro details.more{margin:2px 0 0;padding:0}
+.panel.intro details.more>summary{padding:2px 0;margin:0}
