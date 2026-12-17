@@ -1,7 +1,7 @@
 /* VVA Check service worker.
    Verhoog VERSION bij elke wijziging aan index.html, app.js, styles.css, consent.js of pwa.js,
    zodat gebruikers de nieuwe versie krijgen. */
-const VERSION = 'v48';
+const VERSION = 'v49';
 const CACHE = 'vva-check-' + VERSION;
 
 // Moet allemaal bestaan, anders mislukt de installatie.
@@ -12,7 +12,7 @@ const CORE = [
   'icons/apple-touch-icon.png', 'icons/favicon-64.png'
 ];
 // Optioneel: wordt meegenomen als het bestaat.
-const OPTIONAL = ['ev-data/open-ev-data.json', 'site.css', 'apk-uitleg.html', 'terugroepacties.html', 'ev-batterij-check.html', 'over-ons.html', 'contact.html', 'privacy.html', 'occasion-controleren.html', 'laadkosten-uitleg.html', 'wegenbelasting-uitleg.html', 'uitleg.html', 'thuis-of-openbaar-laden.html', 'elektrische-occasion-kopen.html', 'nieuw.html', 'winterrijden-elektrische-auto.html', 'laadpassen-en-abonnementen.html', 'parkeren-bij-een-laadpaal.html'];
+const OPTIONAL = ['ev-data/open-ev-data.json', 'site.css', 'apk-uitleg.html', 'terugroepacties.html', 'ev-batterij-check.html', 'over-ons.html', 'contact.html', 'privacy.html', 'occasion-controleren.html', 'laadkosten-uitleg.html', 'wegenbelasting-uitleg.html', 'uitleg.html', 'thuis-of-openbaar-laden.html', 'elektrische-occasion-kopen.html', 'nieuw.html', 'ev-nieuws.html', 'winterrijden-elektrische-auto.html', 'laadpassen-en-abonnementen.html', 'parkeren-bij-een-laadpaal.html'];
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
