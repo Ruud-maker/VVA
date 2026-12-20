@@ -2068,7 +2068,7 @@ const OPEN_EV_BUILTIN = [
   }
 ];
 async function loadOpenEvDataset(){
- const cacheKey='vva_open_ev_local_v2',ttl=7*24*60*60*1000;
+ const cacheKey='vva_open_ev_local_v3',ttl=7*24*60*60*1000;
  try{
   const cached=readStore(cacheKey,null);
   if(cached&&cached.time&&Date.now()-cached.time<ttl&&Array.isArray(cached.records)&&cached.records.length)return [...OPEN_EV_BUILTIN,...cached.records];
@@ -2084,6 +2084,8 @@ async function loadOpenEvDataset(){
  }catch(e){console.debug('[VVA]',e)}
  return OPEN_EV_BUILTIN.slice();
 }
+function evMakeKey(x){return evNorm(x).replace(/\b(motors?|automobiles?|automotive|group)\b/g,'').replace(/\s+/g,' ').trim();}
+function evModelKey(x){return evNorm(x).replace(/\b(iv|electric|e tech|etech|ev|bev)\b/g,'').replace(/\s+/g,' ').trim();}
 function evNorm(x){return String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();}
 function evFirstNumber(...values){for(const x of values){if(x===undefined||x===null||x==='')continue;const n=Number(String(x).replace(',','.'));if(Number.isFinite(n)&&n>0)return n;}return '';}
 function applyVvaEvVariant(){
@@ -2120,16 +2122,16 @@ async function lookupEvSpecsFromDataset(rdwRequestId,requestedPlate){
  status.textContent='BEV herkend via RDW. Exacte merk-, model- en jaargelijkheid wordt gecontroleerd…';
  try{
   const rows=await loadOpenEvDataset();if(!current())return;
-  const m=evNorm(make),mo=evNorm(model);
+  const m=evMakeKey(make),mo=evModelKey(model);
   const candidates=rows.map(r=>{
-   const brand=evNorm(r.make?.name||r.brand?.name||r.brand||r.make||''),md=evNorm(r.model?.name||r.model_name||r.model||'');
-   const aliases=(Array.isArray(r.aliases)?r.aliases:[]).map(evNorm),y=Number(r.year||r.model_year||0);
+   const brand=evMakeKey(r.make?.name||r.brand?.name||r.brand||r.make||''),md=evModelKey(r.model?.name||r.model_name||r.model||'');
+   const aliases=(Array.isArray(r.aliases)?r.aliases:[]).map(evModelKey),y=Number(r.year||r.model_year||0);
    return brand===m&&(md===mo||aliases.includes(mo))&&y===year?{r}:null;
   }).filter(Boolean);
   let yearNote='';
   if(!candidates.length){
    // Geen exact bouwjaar in de lijst: gebruik hetzelfde model met het dichtstbijzijnde jaar (maximaal 3 jaar verschil), duidelijk gemarkeerd.
-   const same=rows.filter(r=>evNorm(r.make?.name||r.brand?.name||r.brand||r.make||'')===m&&(()=>{const md=evNorm(r.model?.name||r.model_name||r.model||'');const al=(Array.isArray(r.aliases)?r.aliases:[]).map(evNorm);return md===mo||al.includes(mo)})());
+   const same=rows.filter(r=>evMakeKey(r.make?.name||r.brand?.name||r.brand||r.make||'')===m&&(()=>{const md=evModelKey(r.model?.name||r.model_name||r.model||'');const al=(Array.isArray(r.aliases)?r.aliases:[]).map(evModelKey);return md===mo||al.includes(mo)})());
    if(same.length){
     const years=[...new Set(same.map(r=>Number(r.year||r.model_year||0)).filter(Boolean))];
     const best=years.sort((a,b)=>Math.abs(a-year)-Math.abs(b-year)||b-a)[0];
