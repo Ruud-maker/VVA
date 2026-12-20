@@ -2126,8 +2126,31 @@ async function lookupEvSpecsFromDataset(rdwRequestId,requestedPlate){
    const aliases=(Array.isArray(r.aliases)?r.aliases:[]).map(evNorm),y=Number(r.year||r.model_year||0);
    return brand===m&&(md===mo||aliases.includes(mo))&&y===year?{r}:null;
   }).filter(Boolean);
+  let yearNote='';
+  if(!candidates.length){
+   // Geen exact bouwjaar in de lijst: gebruik hetzelfde model met het dichtstbijzijnde jaar (maximaal 3 jaar verschil), duidelijk gemarkeerd.
+   const same=rows.filter(r=>evNorm(r.make?.name||r.brand?.name||r.brand||r.make||'')===m&&(()=>{const md=evNorm(r.model?.name||r.model_name||r.model||'');const al=(Array.isArray(r.aliases)?r.aliases:[]).map(evNorm);return md===mo||al.includes(mo)})());
+   if(same.length){
+    const years=[...new Set(same.map(r=>Number(r.year||r.model_year||0)).filter(Boolean))];
+    const best=years.sort((a,b)=>Math.abs(a-year)-Math.abs(b-year)||b-a)[0];
+    if(best&&Math.abs(best-year)<=3){
+     same.filter(r=>Number(r.year||r.model_year||0)===best).forEach(r=>candidates.push({r}));
+     yearNote='<br><b>Let op:</b> voor bouwjaar '+year+' staat er geen uitvoering in de lijst. Getoond zijn de uitvoeringen van modeljaar '+best+'. Controleer of die bij jouw auto passen.';
+    }
+   }
+  }
   if(!current())return;
-  if(!candidates.length){status.textContent='Geen exacte EV-modelmatch voor '+make+' '+model+' ('+year+'). Er zijn geen technische modelwaarden ingevuld. Controleer de uitvoering of vul gegevens handmatig in.';return;}
+  if(!candidates.length){
+   const rg=Number(String(v('range')||'').replace(',','.')),cs=Number(String(v('evConsumption')||'').replace(',','.'));
+   let est='';
+   if(rg>0&&cs>0){
+    // WLTP-verbruik is gemeten bij het stopcontact, inclusief laadverlies (ca. 10-15%): de netto accu is daardoor kleiner.
+    const kwh=Math.round(rg*cs/100*0.88);window.vvaEstKwh=kwh;
+    est='<br><br><b>Schatting uit RDW-gegevens:</b> ongeveer '+kwh+' kWh bruikbare accu (WLTP-actieradius '+Math.round(rg)+' km × '+cs.toLocaleString('nl-NL',{maximumFractionDigits:1})+' kWh per 100 km, min ca. 12% laadverlies). Dit is een schatting met een marge van ongeveer 10%.<br><button type="button" class="secondary" id="vvaUseEst">Gebruik deze schatting</button>';
+   }
+   status.innerHTML='Geen modelgegevens gevonden voor '+escapeMarketHtml(make)+' '+escapeMarketHtml(model)+' ('+year+'). Er zijn geen technische modelwaarden ingevuld. Controleer de uitvoering of vul gegevens handmatig in.'+est;
+   const eb=$('vvaUseEst');if(eb)eb.addEventListener('click',()=>{const t=$('evReferenceKwh');if(t&&!t.value){t.value=window.vvaEstKwh;const n=$('evNotes');if(n&&!/schatting/i.test(n.value))n.value=(n.value?n.value+'\n':'')+'Bruikbare accucapaciteit geschat uit RDW WLTP-actieradius en -verbruik (ca. '+window.vvaEstKwh+' kWh, marge ca. 10%).';eb.textContent='Schatting overgenomen';eb.disabled=true;}else{eb.textContent='Veld is al ingevuld';eb.disabled=true;}});
+   return;}
   window.vvaEvCandidateRecords=candidates.map(x=>x.r);
   window.vvaEvCandidateContext={plate,key:plate,make,model,year,sequence};
   const options=candidates.map((x,i)=>{
@@ -2136,7 +2159,7 @@ async function lookupEvSpecsFromDataset(rdwRequestId,requestedPlate){
    const variant=[r.variant?.name,r.variant?.slug,r.trim?.name,r.trim?.slug].filter(Boolean).join(' · ');
    return '<option value="'+i+'">'+escapeMarketHtml([variant||'Uitvoering niet gespecificeerd',gross?gross+' kWh bruto':'',net?net+' kWh netto':'',range?range+' km WLTP':''].filter(Boolean).join(' · '))+'</option>';
   }).join('');
-  status.innerHTML='<b>'+ (candidates.length===1?'Exacte EV-modelmatch gevonden':'Meerdere mogelijke EV-uitvoeringen') +'</b><br>'+escapeMarketHtml(make)+' '+escapeMarketHtml(model)+' ('+year+').<br>Controleer en bevestig de juiste uitvoering. Tot de bevestiging blijven de EV-modelvelden leeg.<br><label for="vvaEvVariantChoice">Uitvoering</label><select id="vvaEvVariantChoice" style="width:100%;padding:12px;border:1px solid #b8d1ef;border-radius:10px;margin:6px 0"><option value="">Kies de juiste uitvoering…</option>'+options+'</select><button type="button" class="secondary" onclick="applyVvaEvVariant()">Bevestig uitvoering en vul EV-specificaties in</button>';
+  status.innerHTML='<b>'+ (yearNote?'EV-modelmatch met ander bouwjaar':(candidates.length===1?'Exacte EV-modelmatch gevonden':'Meerdere mogelijke EV-uitvoeringen')) +'</b>'+yearNote+'<br>'+escapeMarketHtml(make)+' '+escapeMarketHtml(model)+' ('+year+').<br>Controleer en bevestig de juiste uitvoering. Tot de bevestiging blijven de EV-modelvelden leeg.<br><label for="vvaEvVariantChoice">Uitvoering</label><select id="vvaEvVariantChoice" style="width:100%;padding:12px;border:1px solid #b8d1ef;border-radius:10px;margin:6px 0"><option value="">Kies de juiste uitvoering…</option>'+options+'</select><button type="button" class="secondary" onclick="applyVvaEvVariant()">Bevestig uitvoering en vul EV-specificaties in</button>';
  }catch(error){if(current())status.textContent='EV-specificaties konden niet worden geladen. Er zijn geen oude waarden behouden. '+(error?.message||'Onbekende fout');}
 }
 
