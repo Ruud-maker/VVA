@@ -5,7 +5,7 @@
  var ADS = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8699350008843793';
  // Zet op true zodra het Europese toestemmingsbericht in AdSense (Privacy en berichten) is gepubliceerd.
  // Dan laadt de AdSense-code direct en toont Google zelf het toestemmingsbericht; de eigen banner is dan uit.
- var USE_GOOGLE_CMP = false;
+ var USE_GOOGLE_CMP = true;
 
  function get(){ try{ return localStorage.getItem(KEY); }catch(e){ return null; } }
  function set(v){ try{ localStorage.setItem(KEY, v); }catch(e){} }
