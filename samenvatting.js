@@ -5,7 +5,8 @@
  'use strict';
  var KEY='vva_prices_v1',DEF={ep:0.33,pp:2.10,pl:6.0};
  var box=document.getElementById('vvaSummary');if(!box)return;
- var lastSig='',lastPlate='',evDirty=false;
+ var lastSig='',lastPlate='',evDirty=false,home=null,homeNext=null;
+ function restoreStatus(){var st=el('evSpecLookupStatus');if(!st)return;if(!home){home=st.parentNode;homeNext=st.nextSibling}if(st.parentNode!==home)home.insertBefore(st,homeNext&&homeNext.parentNode===home?homeNext:null)}
  function el(id){return document.getElementById(id)}
  function val(id){var e=el(id);return e?String(e.value||'').trim():''}
  function num(s){var x=parseFloat(String(s==null?'':s).replace(',','.'));return isFinite(x)?x:0}
@@ -39,6 +40,7 @@
  function stat(label,value,unit){return '<div class="sum-stat"><span>'+esc(label)+'</span><b>'+(value?esc(value)+' <small>'+esc(unit)+'</small>':'–')+'</b></div>'}
  function fmtNum(x){var n=num(x);return n>0?nl(n,n%1?1:0):''}
  function isEv(){return /elektr/i.test(val('fuel'))||!!(val('evReferenceKwh')||val('rdwBatteryNet')||val('battery'))}
+ function cmpHref(mk,mo,yr,kwh){var q=['make='+encodeURIComponent(mk),'model='+encodeURIComponent(mo)];if(yr)q.push('year='+encodeURIComponent(yr));if(num(kwh)>0)q.push('kwh='+encodeURIComponent(num(kwh)));return 'ev-vergelijken.html?'+q.join('&')}
  function plateText(){return (val('plate')||'').toUpperCase()}
  function costHtml(p,cons){
   var ev=cons>0?cons*p.ep:0,pe=p.pl*p.pp;
@@ -53,6 +55,7 @@
  }
  function render(){
   var make=val('make');
+  restoreStatus();
   if(!make){box.hidden=true;box.innerHTML='';lastSig='';return}
   var plate=plateText();if(plate!==lastPlate){lastPlate=plate;evDirty=false}
   var ev=isEv(),p=load();
@@ -63,7 +66,7 @@
   var cons=val('evConsumption')||val('rdwEvConsumption');
   var soh=val('evSoh');
   var h='<div class="sum-head"><div class="sum-brand"><span class="sum-logo" aria-hidden="true">⚡</span>VVA Check</div>'
-   +'<div class="sum-plate"><i>NL</i><b>'+esc(plate)+'</b></div><h2>'+esc(title)+'</h2><p>'+esc(sub)+'</p></div><div class="sum-body">';
+   +'<div class="sum-plate"><i>NL</i><b>'+esc(plate)+'</b></div><h2>'+esc(title)+'</h2><p>'+esc(sub)+'</p></div><div class="sum-slot" id="sumSlot"></div><div class="sum-body">';
   h+='<section class="sum-card"><h3>In één blik</h3>'+apkRow()+recallRow();
   if(ev)h+=soh?row('info','Accugezondheid: '+soh+'%','Door jou ingevuld bij EV Check'):row('warn','Accugezondheid onbekend','Alleen met een meting of rapport te zeggen');
   h+='</section>';
@@ -81,9 +84,10 @@
     +'</div><p class="hint">De getoonde prijzen zijn voorbeeldwaarden. Vul je eigen prijzen in; ze blijven op dit apparaat bewaard.</p></details></section>';
   }
   h+='<div class="sum-actions"><button type="button" class="sum-btn primary" id="sumAll">Alle gegevens bekijken</button>'
-   +(ev?'<button type="button" class="sum-btn" id="sumCharge">Laadpunten in de buurt</button>':'')+'</div>'
+   +(ev?'<button type="button" class="sum-btn" id="sumCharge">Laadpunten in de buurt</button><a class="sum-btn" href="'+esc(cmpHref(make,val('model'),year,net||gross))+'">EV’s vergelijken</a>':'')+'</div>'
    +'<p class="sum-foot">Indicaties op basis van RDW en modelgegevens, geen garantie.</p></div>';
   box.innerHTML=h;box.hidden=false;
+  var slot=el('sumSlot'),stt=el('evSpecLookupStatus');if(slot&&stt)slot.appendChild(stt);
   var all=el('sumAll');if(all)all.onclick=function(){var t=el('vehicle');if(t)t.scrollIntoView({behavior:'smooth',block:'start'})};
   var ch=el('sumCharge');if(ch)ch.onclick=function(){var t=el('tab-energy');if(t)t.click();var s=el('energy');if(s)s.scrollIntoView({behavior:'smooth',block:'start'})};
   var ins=box.querySelectorAll('.sum-form input');
@@ -102,7 +106,7 @@
  }
  function tick(){
   if(document.hidden)return;
-  var a=document.activeElement;if(a&&box.contains(a)&&a.tagName==='INPUT')return; /* niet tijdens typen herbouwen */
+  var a=document.activeElement;if(a&&box.contains(a)&&(a.tagName==='INPUT'||a.tagName==='SELECT'))return; /* niet tijdens typen herbouwen */
   var s=sigOf();if(s===lastSig)return;lastSig=s;render();
  }
  setInterval(tick,700);tick();
