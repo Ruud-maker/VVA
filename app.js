@@ -2091,14 +2091,16 @@ async function loadOpenEvDataset(){
   if(cached&&cached.time&&Date.now()-cached.time<ttl&&Array.isArray(cached.records)&&cached.records.length)return [...OPEN_EV_BUILTIN,...cached.records];
  }catch(e){console.debug('[VVA]',e)}
  // Optional: plaats aanvullende OpenEV-records in ./ev-data/open-ev-data.json op GitHub Pages.
+ for(const dataUrl of ['./ev-data/open-ev-data.json','./open-ev-data.json']){
  try{
-  const response=await fetch('./ev-data/open-ev-data.json',{cache:'no-cache'});
+  const response=await fetch(dataUrl,{cache:'no-cache'});
   if(response.ok){
    const data=await response.json();
    const records=Array.isArray(data)?data:(Array.isArray(data.records)?data.records:(Array.isArray(data.vehicles)?data.vehicles:[]));
    if(records.length){try{localStorage.setItem(cacheKey,JSON.stringify({time:Date.now(),records}));}catch(e){console.debug('[VVA]',e)}return [...OPEN_EV_BUILTIN,...records];}
   }
  }catch(e){console.debug('[VVA]',e)}
+ }
  return OPEN_EV_BUILTIN.slice();
 }
 function evMakeKey(x){return evNorm(x).replace(/\b(motors?|automobiles?|automotive|group)\b/g,'').replace(/\s+/g,' ').trim();}
