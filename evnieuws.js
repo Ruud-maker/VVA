@@ -21,7 +21,7 @@
    if(lijst){var vast=lijst.querySelector('li:last-child'),nieuw=document.createDocumentFragment();items.slice(0,4).forEach(function(x){nieuw.appendChild(li(x))});
     lijst.innerHTML='';lijst.appendChild(nieuw);if(vast)lijst.appendChild(vast)}
    else{var sec=document.createElement('section');sec.id='evLive';var h=document.createElement('h2');h.textContent='Actuele koppen (automatisch)';sec.appendChild(h);
-    var p=document.createElement('p');p.textContent='Deze koppen worden automatisch opgehaald bij Autoblog en linken naar de bron. De samenvattingen hieronder zijn met de hand gemaakt.';sec.appendChild(p);
+    var p=document.createElement('p');p.textContent='Deze koppen worden automatisch opgehaald bij Nederlandse nieuwssites (zoals Autoblog, NU.nl en AD) en linken naar de bron. De samenvattingen hieronder zijn met de hand gemaakt.';sec.appendChild(p);
     var ul=document.createElement('ul');items.forEach(function(x){ul.appendChild(li(x))});sec.appendChild(ul);
     var h1=main.querySelector('h1'),p1=h1&&h1.nextElementSibling;(p1||h1||main.firstChild).insertAdjacentElement?(p1||h1).insertAdjacentElement('afterend',sec):main.appendChild(sec)}
   }).catch(function(){});
