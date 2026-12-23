@@ -235,3 +235,41 @@ main{padding-top:42px}
 main{padding-top:14px!important}
 @media(max-width:560px){.hero{min-height:190px!important}.herocar{height:130px;bottom:0!important}main{padding-top:12px!important}}
 @media(max-width:560px){.hero .slogan{max-width:44%;font-size:16px}}
+
+/* Samenvattingskaart (v58) */
+.vva-sum{margin:0 0 14px;border-radius:18px;overflow:hidden;background:#F2F6FB;border:1px solid #d7e4f4}
+.vva-sum[hidden]{display:none}
+.sum-head{background:#0B1B3A;color:#fff;padding:18px 18px 20px}
+.sum-brand{display:flex;align-items:center;gap:10px;font-weight:700;margin-bottom:12px}
+.sum-logo{display:inline-flex;width:30px;height:30px;border-radius:9px;background:#22D3C5;color:#0B1B3A;align-items:center;justify-content:center}
+.sum-plate{display:inline-flex;align-items:stretch;border-radius:7px;overflow:hidden;border:2px solid #0B1B3A;box-shadow:0 0 0 1px rgba(255,255,255,.25)}
+.sum-plate i{background:#0B4FB3;color:#fff;font-size:10px;font-style:normal;font-weight:700;padding:6px 6px 2px;display:flex;align-items:flex-end}
+.sum-plate b{background:#F9D71C;color:#111;font-size:20px;letter-spacing:.06em;padding:3px 12px}
+.sum-head h2{margin:12px 0 2px;font-size:22px;color:#fff}
+.sum-head p{margin:0;color:#c8d6ee;font-size:14px}
+.sum-body{padding:12px;display:grid;gap:12px}
+.sum-card{background:#fff;border-radius:16px;padding:14px 14px 12px;box-shadow:0 1px 3px rgba(11,27,58,.08)}
+.sum-card h3{margin:0 0 10px;font-size:17px;color:#0B1B3A}
+.sum-row{display:flex;gap:12px;align-items:center;border-radius:12px;padding:10px 12px;margin-top:8px}
+.sum-row b{display:block;font-size:15px}.sum-row small{display:block;font-size:13px;opacity:.85}
+.sum-ic{flex:none;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff}
+.sum-ok{background:#E7F6F0;color:#0F4D33}.sum-ok .sum-ic{background:#14794F}
+.sum-warn{background:#FFF1D6;color:#6B4100}.sum-warn .sum-ic{background:#9A5B00}
+.sum-info{background:#EEF2F8;color:#25344f}.sum-info .sum-ic{background:#5b6b86}
+.sum-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sum-stat{background:#F2F6FB;border-radius:12px;padding:10px 12px}
+.sum-stat span{display:block;font-size:12px;color:#44546f}.sum-stat b{font-size:24px;color:#0B1B3A}.sum-stat small{font-size:13px;font-weight:600}
+.sum-src{margin:10px 0 0;font-size:12px;color:#44546f}
+.sum-bar{margin-top:10px}.sum-bl{display:flex;justify-content:space-between;font-size:14px}
+.sum-track{height:12px;border-radius:8px;background:#E3EAF4;margin:5px 0 3px;overflow:hidden}
+.sum-fill{display:block;height:100%;border-radius:8px}.sum-fill.ev{background:#14B8A6}.sum-fill.pe{background:#0B1B3A}
+.sum-bar small{font-size:12px;color:#44546f}
+.sum-save{margin:12px 0 4px;font-weight:700}.sum-save.good{color:#0F6B45}.sum-save.bad{color:#8A5300}
+.sum-prices{margin-top:10px;font-size:14px}.sum-prices summary{cursor:pointer;font-weight:600;color:#0B4FB3;padding:6px 0}
+.sum-form{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.sum-form label{font-size:12px;color:#44546f;display:block}.sum-form input{width:100%;margin-top:3px;padding:10px;border:1px solid #b8d1ef;border-radius:10px;font-size:16px}
+.sum-actions{display:grid;gap:8px}
+.sum-btn{border:2px solid #0B1B3A;background:#fff;color:#0B1B3A;border-radius:12px;padding:13px;font-weight:700;font-size:15px;cursor:pointer}
+.sum-btn.primary{background:#22D3C5;border-color:#22D3C5}
+.sum-foot{margin:0;text-align:center;font-size:12px;color:#44546f}
+@media(min-width:760px){.sum-body{grid-template-columns:repeat(3,1fr)}.sum-actions,.sum-foot{grid-column:1/-1;display:flex}.sum-actions{gap:10px}.sum-btn{padding:13px 22px}.sum-form{grid-template-columns:1fr}}
