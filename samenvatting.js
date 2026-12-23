@@ -5,8 +5,8 @@
  'use strict';
  var KEY='vva_prices_v1',DEF={ep:0.33,pp:2.10,pl:6.0};
  var box=document.getElementById('vvaSummary');if(!box)return;
- var lastSig='',lastPlate='',evDirty=false,home=null,homeNext=null;
- function restoreStatus(){var st=el('evSpecLookupStatus');if(!st)return;if(!home){home=st.parentNode;homeNext=st.nextSibling}if(st.parentNode!==home)home.insertBefore(st,homeNext&&homeNext.parentNode===home?homeNext:null)}
+ var lastSig='',lastPlate='',scrolledFor='',evDirty=false,home=null,homeNext=null;
+ function restoreStatus(){var st=el('evSpecLookupStatus');if(!st)return;if(!home){home=st.parentNode;homeNext=st.nextSibling}st.style.scrollMarginTop='';if(st.parentNode!==home)home.insertBefore(st,homeNext&&homeNext.parentNode===home?homeNext:null)}
  function el(id){return document.getElementById(id)}
  function val(id){var e=el(id);return e?String(e.value||'').trim():''}
  function num(s){var x=parseFloat(String(s==null?'':s).replace(',','.'));return isFinite(x)?x:0}
@@ -56,7 +56,7 @@
  function render(){
   var make=val('make');
   restoreStatus();
-  if(!make){box.hidden=true;box.innerHTML='';lastSig='';return}
+  if(!make){box.hidden=true;box.innerHTML='';lastSig='';document.body.classList.remove('has-sum');scrolledFor='';return}
   var plate=plateText();if(plate!==lastPlate){lastPlate=plate;evDirty=false}
   var ev=isEv(),p=load();
   var title=[make,val('model')].filter(Boolean).join(' '),year=(val('first')||'').slice(0,4);
@@ -87,7 +87,11 @@
    +(ev?'<button type="button" class="sum-btn" id="sumCharge">Laadpunten in de buurt</button><a class="sum-btn" href="'+esc(cmpHref(make,val('model'),year,net||gross))+'">EV’s vergelijken</a>':'')+'</div>'
    +'<p class="sum-foot">Indicaties op basis van RDW en modelgegevens, geen garantie.</p></div>';
   box.innerHTML=h;box.hidden=false;
+  document.body.classList.add('has-sum');
   var slot=el('sumSlot'),stt=el('evSpecLookupStatus');if(slot&&stt)slot.appendChild(stt);
+  var hd=box.querySelector('.sum-head');if(stt&&hd)stt.style.scrollMarginTop=(hd.offsetHeight+12)+'px';
+  var hold=window.VVA_EVHOLD&&window.VVA_EVHOLD(),hasSel=!!(stt&&stt.querySelector('#vvaEvVariantChoice'));
+  if(plate!==scrolledFor&&(hasSel||!hold)){scrolledFor=plate;setTimeout(function(){try{box.scrollIntoView({behavior:'auto',block:'start'});if(hasSel){var sl=el('vvaEvVariantChoice');if(sl)sl.focus({preventScroll:true})}}catch(e){}},250)}
   var all=el('sumAll');if(all)all.onclick=function(){var t=el('vehicle');if(t)t.scrollIntoView({behavior:'smooth',block:'start'})};
   var ch=el('sumCharge');if(ch)ch.onclick=function(){var t=el('tab-energy');if(t)t.click();var s=el('energy');if(s)s.scrollIntoView({behavior:'smooth',block:'start'})};
   var ins=box.querySelectorAll('.sum-form input');
@@ -102,7 +106,7 @@
   var out=el('sumCost');if(out)out.innerHTML=costHtml(np,okp(c)?c:0);
  }
  function sigOf(){
-  return ['plate','make','model','first','fuel','body','apk','recallsData','evReferenceKwh','rdwBatteryNet','battery','evWltp','range','evAcPower','rdwAcCharge','evDcPower','rdwDcCharge','evConsumption','rdwEvConsumption','evSoh'].map(val).join('|')+'|'+((el('recallSummary')||{}).textContent||'').slice(0,40);
+  return ['plate','make','model','first','fuel','body','apk','recallsData','evReferenceKwh','rdwBatteryNet','battery','evWltp','range','evAcPower','rdwAcCharge','evDcPower','rdwDcCharge','evConsumption','rdwEvConsumption','evSoh'].map(val).join('|')+'|'+((el('recallSummary')||{}).textContent||'').slice(0,40)+'|'+((el('evSpecLookupStatus')||{}).textContent||'').length+'|'+(document.querySelector('#evSpecLookupStatus select')?'s':'');
  }
  function tick(){
   if(document.hidden)return;
@@ -110,4 +114,5 @@
   var s=sigOf();if(s===lastSig)return;lastSig=s;render();
  }
  setInterval(tick,700);tick();
+ try{var so=el('evSpecLookupStatus');if(so)new MutationObserver(function(){setTimeout(tick,0)}).observe(so,{childList:true,characterData:true,subtree:true})}catch(e){}
 })();
