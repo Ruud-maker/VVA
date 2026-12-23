@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#16315F"/><stop offset="1" stop-color="#0B1B3A"/></linearGradient>
+<linearGradient id="bolt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5CF2E4"/><stop offset="1" stop-color="#17BFAE"/></linearGradient></defs><clipPath id="c"><rect width="512" height="512" rx="112"/></clipPath><rect width="512" height="512" rx="112" fill="url(#bg)"/><g clip-path="url(#c)"><g transform=""><path d="M318 34 L142 290 L244 290 L200 478 L384 206 L282 206 Z" fill="url(#bolt)" stroke="url(#bolt)" stroke-width="12" stroke-linejoin="round" transform="translate(76.9 -1.8) scale(.7)"/>
+<rect x="-700" y="356" width="1912" height="400" fill="#0B1B3A"/>
+<rect x="-700" y="356" width="1912" height="5" fill="#22D3C5"/>
+<text x="256" y="470" text-anchor="middle" font-family="Inter Display,Inter,DejaVu Sans" font-weight="900" font-size="104" letter-spacing="3" fill="#fff">VVA</text></g></g></svg>
