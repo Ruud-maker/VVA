@@ -476,8 +476,22 @@ function renderVehicleHistory(){
   a=a.map(x=>({plate:x.plate,make:x.make||'',model:x.model||'',year:x.year||'',savedAt:x.savedAt||''}));
   localStorage.setItem('vva_plate_history',JSON.stringify(a));
   list.innerHTML=a.map(x=>'<div class="history-item" style="display:flex;align-items:center;gap:14px;padding:14px;margin:8px 0;border:1px solid #d7e4f4;border-radius:12px;background:linear-gradient(135deg,#f8fbff,#edf5ff)">'+
-   '<div style="flex:1;min-width:0"><b>'+esc([x.make,x.model,x.year].filter(Boolean).join(' ')||'Voertuig')+'</b><small>Kenteken: '+esc(x.plate)+'</small></div><button type="button" class="secondary" data-history-plate="'+esc(x.plate)+'">Gegevens opnieuw tonen</button></div>').join('');
+   '<div style="flex:1;min-width:0"><b>'+esc([x.make,x.model,x.year].filter(Boolean).join(' ')||'Voertuig')+'</b><small>Kenteken: '+esc(x.plate)+'</small></div><div style="display:flex;flex-direction:column;gap:8px"><button type="button" class="secondary" data-history-plate="'+esc(x.plate)+'">Gegevens opnieuw tonen</button><button type="button" class="secondary" data-history-remove="'+esc(x.plate)+'" aria-label="Verwijder '+esc(x.plate)+' uit de lijst">🗑️ Verwijderen</button></div></div>').join('')+(a.length>1?'<div style="text-align:right;margin-top:6px"><button type="button" class="secondary" data-history-clear="1">Hele lijst wissen</button></div>':'');
  }catch(e){console.debug('[VVA]',e)}
+}
+function removeHistoryPlate(plate){
+ const sel=String(plate||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(!sel)return;
+ try{
+  const norm=x=>String(x&&x.plate||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  localStorage.setItem('vva_plate_history',JSON.stringify(readStore('vva_plate_history',[]).filter(x=>norm(x)!==sel)));
+  const cache=readStore('vva_vehicle_cache',{});if(cache&&cache[sel]){delete cache[sel];localStorage.setItem('vva_vehicle_cache',JSON.stringify(cache));}
+  const last=readStore('vva_last_vehicle',null);if(last&&norm(last)===sel)localStorage.removeItem('vva_last_vehicle');
+ }catch(e){console.debug('[VVA]',e)}
+ renderVehicleHistory();
+}
+function clearHistoryAll(){
+ try{['vva_plate_history','vva_vehicle_cache','vva_last_vehicle'].forEach(k=>localStorage.removeItem(k));}catch(e){console.debug('[VVA]',e)}
+ renderVehicleHistory();
 }
 async function loadHistoryPlate(plate){
  const selected=String(plate||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
@@ -510,6 +524,9 @@ async function restoreLastVehicle(){
 document.addEventListener('click',function(event){
  const restore=event.target.closest('#restoreLastVehicleButton');
  if(restore){event.preventDefault();restoreLastVehicle();return;}
+ const removeBtn=event.target.closest('[data-history-remove]');
+ if(removeBtn){event.preventDefault();event.stopPropagation();removeHistoryPlate(removeBtn.getAttribute('data-history-remove'));return;}
+ if(event.target.closest('[data-history-clear]')){event.preventDefault();event.stopPropagation();clearHistoryAll();return;}
  const historyButton=event.target.closest('[data-history-plate]');
  if(historyButton){event.preventDefault();event.stopPropagation();loadHistoryPlate(historyButton.getAttribute('data-history-plate'));}
 });
