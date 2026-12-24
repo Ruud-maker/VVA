@@ -30,8 +30,9 @@
  };
  function ageRow(){
   var iso=val('first'),m=/^(\d{4})-(\d{2})-(\d{2})/.exec(iso||'');if(!m)return '';
-  var d=new Date(+m[1],+m[2]-1,+m[3]),now=new Date(),y=now.getFullYear()-d.getFullYear();if(now<new Date(now.getFullYear(),d.getMonth(),d.getDate()))y--;
-  var age=y<1?'minder dan 1 jaar oud':(y===1?'1 jaar oud':y+' jaar oud');
+  var d=new Date(+m[1],+m[2]-1,+m[3]),now=new Date(),tm=(now.getFullYear()-d.getFullYear())*12+now.getMonth()-d.getMonth();if(now.getDate()<d.getDate())tm--;if(tm<0)tm=0;
+  var y=Math.floor(tm/12),mo=tm%12,p=[];if(y>0)p.push(y+(y===1?' jaar':' jaar'));if(mo>0)p.push(mo+(mo===1?' maand':' maanden'));
+  var age=p.length?p.join(' en ')+' oud':'minder dan 1 maand oud';
   return row('info','Bouwjaar '+m[1],'Eerste toelating '+dateNl(iso)+' · '+age);
  }
  function recallRow(){
