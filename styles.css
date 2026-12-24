@@ -274,5 +274,5 @@ body.has-sum .vsum{display:none!important}
 .sum-actions{display:grid;gap:8px}
 .sum-btn{border:2px solid #0B1B3A;background:#fff;color:#0B1B3A;border-radius:12px;padding:13px;font-weight:700;font-size:15px;cursor:pointer}
 .sum-btn.primary{background:#22D3C5;border-color:#22D3C5}
-.sum-foot{margin:0;text-align:center;font-size:12px;color:#44546f}
+.sum-foot{margin:0;text-align:center;font-size:12px;color:#44546f}.sum-foot a{color:#0B4FB3}
 @media(min-width:760px){.sum-body{grid-template-columns:repeat(3,1fr)}.sum-actions,.sum-foot{grid-column:1/-1;display:flex}.sum-actions{gap:10px}.sum-btn{padding:13px 22px}.sum-form{grid-template-columns:1fr}}

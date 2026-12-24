@@ -28,6 +28,12 @@
   if(days<=60)return row('warn','APK loopt binnenkort af','Tot '+dateNl(iso));
   return row('ok','APK geldig','Tot '+dateNl(iso));
  };
+ function ageRow(){
+  var iso=val('first'),m=/^(\d{4})-(\d{2})-(\d{2})/.exec(iso||'');if(!m)return '';
+  var d=new Date(+m[1],+m[2]-1,+m[3]),now=new Date(),y=now.getFullYear()-d.getFullYear();if(now<new Date(now.getFullYear(),d.getMonth(),d.getDate()))y--;
+  var age=y<1?'minder dan 1 jaar oud':(y===1?'1 jaar oud':y+' jaar oud');
+  return row('info','Bouwjaar '+m[1],'Eerste toelating '+dateNl(iso)+' · '+age);
+ }
  function recallRow(){
   var raw=val('recallsData'),sum=(el('recallSummary')||{}).textContent||'';
   if(/niet gelukt/i.test(sum))return row('info','Terugroepacties niet gecontroleerd','Probeer opnieuw bij de RDW-controle');
@@ -68,7 +74,7 @@
   var h='<div class="sum-head"><div class="sum-brand"><span class="sum-logo" aria-hidden="true">⚡</span>VVA Check</div>'
    +'<div class="sum-plate"><i>NL</i><b>'+esc(plate)+'</b></div><h2>'+esc(title)+'</h2><p>'+esc(sub)+'</p></div><div class="sum-slot" id="sumSlot"></div><div class="sum-body">';
   h+='<section class="sum-card"><h3>In één blik</h3>'+apkRow()+recallRow();
-  if(ev)h+=soh?row('info','Accugezondheid: '+soh+'%','Door jou ingevuld bij EV Check'):row('warn','Accugezondheid onbekend','Alleen met een meting of rapport te zeggen');
+  h+=ageRow();
   h+='</section>';
   if(ev){
    h+='<section class="sum-card"><h3>Accu en laden</h3><div class="sum-grid">'
@@ -85,7 +91,7 @@
   }
   h+='<div class="sum-actions"><button type="button" class="sum-btn primary" id="sumAll">Alle gegevens bekijken</button>'
    +(ev?'<button type="button" class="sum-btn" id="sumCharge">Laadpunten in de buurt</button><a class="sum-btn" href="'+esc(cmpHref(make,val('model'),year,net||gross))+'">EV’s vergelijken</a>':'')+'</div>'
-   +'<p class="sum-foot">Indicaties op basis van RDW en modelgegevens, geen garantie.</p></div>';
+   +'<p class="sum-foot">Indicaties op basis van RDW en modelgegevens, geen garantie. Modelgegevens bijgewerkt op 24 december 2026. Fout gezien? <a href="mailto:vvacheck@home.nl?subject=Fout%20in%20VVA%20Check%20gegevens">Mail ons</a>.</p></div>';
   box.innerHTML=h;box.hidden=false;
   document.body.classList.add('has-sum');
   var slot=el('sumSlot'),stt=el('evSpecLookupStatus');if(slot&&stt)slot.appendChild(stt);
