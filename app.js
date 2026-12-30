@@ -652,6 +652,7 @@ async function getChargingPriceSummary(){
   if(!providers.length)throw Error('Geen tarieven per aanbieder gepubliceerd');
   const best=providers[0];
   window.energyChargePrice={perKwh:Number(best.mediaan_per_kwh),provider:String(best.beheerder||''),city:city};
+  window.energyProviderMedians=providers.map(p=>({name:String(p.beheerder||''),perKwh:Number(p.mediaan_per_kwh)}));window.energyMedianCity=city;if(typeof energyItems!=='undefined'&&energyItems.length&&typeof renderEnergyResults==='function')setTimeout(renderEnergyResults,0);
   const priceText='Indicatie '+esc(best.beheerder)+': € '+Number(best.mediaan_per_kwh).toFixed(2).replace('.',',')+' / kWh (laagste aanbieder-mediaan in '+esc(city)+')';
   window.energyPriceText=priceText;
   box.style.display='block';
@@ -2596,6 +2597,61 @@ function applyEnergyPriceText(){
   price.style.cssText='margin:8px 0;font-weight:700;color:#14532d';price.textContent=window.energyPriceText;
  });
 }
+
+const PASS_KEY='vva_passes_v1';
+function loadPasses(){try{const a=JSON.parse(localStorage.getItem(PASS_KEY)||'[]');return Array.isArray(a)?a.filter(x=>x&&x.name&&Number(x.perKwh)>0):[]}catch(e){return []}}
+function savePasses(a){try{localStorage.setItem(PASS_KEY,JSON.stringify(a))}catch(e){}}
+function normOp(t){return String(t||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()}
+function opMatch(a,b){a=normOp(a);b=normOp(b);return !!a&&!!b&&(a.includes(b)||b.includes(a))}
+function eur(n){return '€ '+nlNum(n,2)}
+function priceOptions(x){
+ const o=[];
+ if(x.price&&Number(x.price.amount)>0)o.push({label:'Betalen aan de paal (tarief exploitant)',p:Number(x.price.amount),kind:'paal'});
+ else{
+  const m=(window.energyProviderMedians||[]).find(q=>opMatch(q.name,x.operator));
+  if(m)o.push({label:m.name+' (indicatie, plaatsmediaan)',p:m.perKwh,kind:'ind'});
+ }
+ loadPasses().forEach(ps=>{
+  const only=String(ps.operators||'').split(',').map(t=>t.trim()).filter(Boolean);
+  if(only.length&&!only.some(t=>opMatch(x.operator,t)||opMatch(x.name,t)))return;
+  o.push({label:ps.name,p:Number(ps.perKwh),start:Number(ps.start)||0,kind:'pas'});
+ });
+ return o.sort((a,b)=>a.p-b.p);
+}
+function bestPrice(x){const o=priceOptions(x);return o.length?o[0].p:null}
+function priceBlockHtml(x){
+ const o=priceOptions(x);
+ if(!o.length)return '<div class="pricebox" style="margin:8px 0;font-size:14px;color:#64748b">Geen tarief bekend. <a href="#" class="passOpen">Vul je laadpassen in</a> om een vergelijking te zien.</div>';
+ const row=(q,i)=>'<div style="display:flex;justify-content:space-between;gap:8px;'+(i===0?'font-weight:800;color:#14532d;font-size:16px':'font-size:14px')+'"><span>'+(i===0?'Goedkoopst: ':(i===1?'Daarna: ':''))+esc(q.label)+'</span><span>'+eur(q.p)+'/kWh'+(q.start?' + '+eur(q.start)+' start':'')+'</span></div>';
+ return '<div class="pricebox" style="margin:8px 0;padding:8px 10px;border-radius:10px;background:rgba(34,211,197,.12)">'+o.slice(0,4).map(row).join('')+(o.length>4?'<small class="hint">+ '+(o.length-4)+' andere opties</small>':'')+'<small class="hint" style="display:block;margin-top:4px">Prijzen van je eigen passen zijn door jou ingevuld. Werkelijk tarief kan afwijken.</small></div>';
+}
+function passEditorHtml(){
+ const a=loadPasses();
+ const inp='style="width:100%"';
+ let h='<details id="passEditor" class="more" style="margin:10px 0"'+(window.passOpen?' open':'')+'><summary><b>Mijn laadpassen en prijzen</b> ('+a.length+')</summary><div style="display:grid;gap:8px;margin-top:8px">';
+ h+=a.map((q,i)=>'<div class="result" style="padding:8px;display:grid;gap:4px"><b>'+esc(q.name)+'</b><span>'+eur(q.perKwh)+'/kWh'+(Number(q.start)?' + '+eur(q.start)+' start':'')+(q.operators?' · alleen bij: '+esc(q.operators):' · overal')+'</span><button type="button" class="secondary passDel" data-i="'+i+'">Verwijderen</button></div>').join('');
+ h+='<div class="result" style="padding:8px;display:grid;gap:6px"><label for="passName">Naam pas of app</label><input id="passName" placeholder="Bijv. Vattenfall InCharge" maxlength="40"/><label for="passPrice">Prijs per kWh (€)</label><input id="passPrice" inputmode="decimal" placeholder="0,33"/><label for="passStart">Startkosten (€, optioneel)</label><input id="passStart" inputmode="decimal" placeholder="0"/><label for="passOps">Alleen bij exploitant(en), gescheiden door komma (optioneel)</label><input id="passOps" placeholder="Leeg = overal. Bijv. Vattenfall, Allego" maxlength="80"/><button type="button" id="passAdd">Pas toevoegen</button></div></div></details>';
+ return h;
+}
+function renderPassEditor(){
+ let box=$('passEditorBox');
+ if(!box){const r=$('energyResults');if(!r)return;box=document.createElement('div');box.id='passEditorBox';r.parentNode.insertBefore(box,r);
+  box.addEventListener('toggle',e=>{if(e.target&&e.target.id==='passEditor')window.passOpen=e.target.open},true);
+  box.addEventListener('click',e=>{
+   const t=e.target;if(!t)return;
+   if(t.id==='passAdd'){
+    const num=id=>parseFloat(String($(id).value||'').replace(',','.'));
+    const name=$('passName').value.trim(),pr=num('passPrice'),st=num('passStart')||0;
+    if(!name||!(pr>0)||pr>5){alert('Vul een naam en een prijs per kWh in (bijv. 0,33).');return}
+    const a=loadPasses();a.push({name:name,perKwh:pr,start:st>0?st:0,operators:$('passOps').value.trim()});savePasses(a);window.passOpen=true;renderPassEditor();if(energyItems.length)renderEnergyResults();
+   }else if(t.classList&&t.classList.contains('passDel')){
+    const a=loadPasses();a.splice(Number(t.dataset.i),1);savePasses(a);window.passOpen=true;renderPassEditor();if(energyItems.length)renderEnergyResults();
+   }
+  });
+ }
+ box.innerHTML=passEditorHtml();
+}
+document.addEventListener('click',e=>{const t=e.target;if(t&&t.classList&&t.classList.contains('passOpen')){e.preventDefault();window.passOpen=true;renderPassEditor();const b=$('passEditorBox');if(b)b.scrollIntoView({behavior:'smooth',block:'center'})}});
 function energyCardHtml(x,isElectric){
  const tags=x.tags||{};
  const key=Number(x.lat).toFixed(5)+','+Number(x.lon).toFixed(5);
@@ -2611,7 +2667,7 @@ function energyCardHtml(x,isElectric){
  }else detail=[tags.brand||tags.operator,tags.opening_hours].filter(Boolean).join(' · ');
  const distance=Number(x.distance).toFixed(2).replace('.',',')+' km';
  const mem=(x.members&&x.members.length>1)?'<details class="more"><summary>Adressen en beschikbaarheid</summary>'+x.members.map(m=>'<div>'+esc(m.address||'Adres onbekend')+(m.total>0&&m.free!=null?' · '+m.free+'/'+m.total+' vrij':'')+(m.maxKw!=null?' · '+m.power:'')+'</div>').join('')+'</details>':'';
- return '<div class="energy-card charging-card"><b>'+esc(x.name||(isElectric?'Openbaar laadpunt':'Tankstation'))+'</b>'+badge+'<div class="addr"'+(addrKnown?'':' data-k="'+key+'"')+'>'+esc(address)+'</div><div>'+esc(detail)+'</div><div><b>'+distance+'</b> · '+esc(x.source||'OpenStreetMap')+'</div>'+mem+'<div class="energy-links">'+routeHtml(x)+'</div></div>';
+ return '<div class="energy-card charging-card"><b>'+esc(x.name||(isElectric?'Openbaar laadpunt':'Tankstation'))+'</b>'+badge+'<div class="addr"'+(addrKnown?'':' data-k="'+key+'"')+'>'+esc(address)+'</div><div>'+esc(detail)+'</div><div><b>'+distance+'</b> · '+esc(x.source||'OpenStreetMap')+'</div>'+mem+(isElectric?priceBlockHtml(x):'')+'<div class="energy-links">'+routeHtml(x)+'</div></div>';
 }
 function renderEnergyResults(){
  const box=$('energyResults');if(!box)return;
@@ -2619,9 +2675,10 @@ function renderEnergyResults(){
  let list=energyItems.slice(),hidden=0,hiddenAv=0;
  if(minKw)list=list.filter(x=>{if(x.maxKw==null){hidden++;return false}return x.maxKw>=minKw});
  if(el&&(($('energyFree')||{}).value==='free'))list=list.filter(x=>{if(x.total==null){hiddenAv++;return false}return x.free>0});
- if(el&&sort==='power')list.sort((a,b)=>(b.maxKw||0)-(a.maxKw||0)||a.distance-b.distance);else list.sort((a,b)=>a.distance-b.distance);
+ if(el)renderPassEditor();
+ if(el&&sort==='price')list.sort((a,b)=>{const pa=bestPrice(a),pb=bestPrice(b);if(pa==null&&pb==null)return a.distance-b.distance;if(pa==null)return 1;if(pb==null)return -1;return pa-pb||a.distance-b.distance});else if(el&&sort==='power')list.sort((a,b)=>(b.maxKw||0)-(a.maxKw||0)||a.distance-b.distance);else list.sort((a,b)=>a.distance-b.distance);
  const label=el?'laadpunten':'tankstations';
- let msg=list.length+' van '+energyItems.length+' '+label+' binnen '+energyRadiusUsed+' km via '+energySourceNote+'. '+((el&&sort==='power')?'Hoogste vermogen staat bovenaan.':'Dichtstbijzijnde staan bovenaan.');
+ let msg=list.length+' van '+energyItems.length+' '+label+' binnen '+energyRadiusUsed+' km via '+energySourceNote+'. '+((el&&sort==='power')?'Hoogste vermogen staat bovenaan.':(el&&sort==='price')?'Goedkoopste staan bovenaan (laadpunten zonder bekend tarief onderaan).':'Dichtstbijzijnde staan bovenaan.');
  if(hidden)msg+=' '+hidden+' zonder bekend vermogen '+(hidden===1?'is':'zijn')+' verborgen.';
  if(hiddenAv)msg+=' '+hiddenAv+' zonder live beschikbaarheid '+(hiddenAv===1?'is':'zijn')+' verborgen.';
  $('energyStatus').textContent=msg;
