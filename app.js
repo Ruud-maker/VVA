@@ -2561,10 +2561,10 @@ function applyEnergyPriceText(){
 }
 
 const PASS_KEY='vva_passes_v1';
-function loadPasses(){try{const a=JSON.parse(localStorage.getItem(PASS_KEY)||'[]');return Array.isArray(a)?a.filter(x=>x&&x.name&&Number(x.perKwh)>0):[]}catch(e){return []}}
+function loadPasses(){try{const a=JSON.parse(localStorage.getItem(PASS_KEY)||'[]');return Array.isArray(a)?a.filter(x=>x&&x.name&&(x.mode==='paal'||Number(x.perKwh)>0)):[]}catch(e){return []}}
 function savePasses(a){try{localStorage.setItem(PASS_KEY,JSON.stringify(a))}catch(e){}}
 function normOp(t){return String(t||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()}
-function opMatch(a,b){a=normOp(a);b=normOp(b);return !!a&&!!b&&(a.includes(b)||b.includes(a))}
+function opMatch(a,b){a=normOp(a);b=normOp(b);if(a.length<4||b.length<4)return a===b&&!!a;return a.includes(b)||b.includes(a)}
 function eur(n){return '€ '+nlNum(n,2)}
 function priceOptions(x){
  const o=[];
@@ -2573,10 +2573,18 @@ function priceOptions(x){
   const m=(window.energyProviderMedians||[]).find(q=>opMatch(q.name,x.operator));
   if(m)o.push({label:m.name+' (indicatie, plaatsmediaan)',p:m.perKwh,kind:'ind'});
  }
+ const base=(x.price&&Number(x.price.amount)>0)?Number(x.price.amount):((o[0]&&o[0].kind==='ind')?o[0].p:null);
  loadPasses().forEach(ps=>{
   const only=String(ps.operators||'').split(',').map(t=>t.trim()).filter(Boolean);
   if(only.length&&!only.some(t=>opMatch(x.operator,t)||opMatch(x.name,t)))return;
-  o.push({label:ps.name,p:Number(ps.perKwh),start:Number(ps.start)||0,kind:'pas'});
+  let p,note='';
+  if(ps.mode==='paal'){
+   if(base==null)return;
+   p=base+(Number(ps.opslag)||0);note=(x.price?'paalprijs':'indicatie')+((Number(ps.opslag)>0)?' + opslag':'');
+  }else p=Number(ps.perKwh);
+  if(!(p>0))return;
+  const own=String(ps.noStartAt||'').split(',').map(t=>t.trim()).filter(Boolean).some(t=>opMatch(x.operator,t)||opMatch(x.name,t));
+  o.push({label:ps.name,p:p,start:own?0:(Number(ps.start)||0),kind:'pas',note:note});
  });
  return o.sort((a,b)=>a.p-b.p);
 }
@@ -2584,34 +2592,61 @@ function bestPrice(x){const o=priceOptions(x);return o.length?o[0].p:null}
 function priceBlockHtml(x){
  const o=priceOptions(x);
  if(!o.length)return '<div class="pricebox" style="margin:8px 0;font-size:14px;color:#64748b">Geen tarief bekend. <a href="#" class="passOpen">Vul je laadpassen in</a> om een vergelijking te zien.</div>';
- const row=(q,i)=>'<div style="display:flex;justify-content:space-between;gap:8px;'+(i===0?'font-weight:800;color:#14532d;font-size:16px':'font-size:14px')+'"><span>'+(i===0?'Goedkoopst: ':(i===1?'Daarna: ':''))+esc(q.label)+'</span><span>'+eur(q.p)+'/kWh'+(q.start?' + '+eur(q.start)+' start':'')+'</span></div>';
+ const row=(q,i)=>'<div style="display:flex;justify-content:space-between;gap:8px;'+(i===0?'font-weight:800;color:#14532d;font-size:16px':'font-size:14px')+'"><span>'+(i===0?'Goedkoopst: ':(i===1?'Daarna: ':''))+esc(q.label)+(q.note?' <small style="font-weight:400">('+q.note+')</small>':'')+'</span><span>'+eur(q.p)+'/kWh'+(q.start?' + '+eur(q.start)+' start':'')+'</span></div>';
  return '<div class="pricebox" style="margin:8px 0;padding:8px 10px;border-radius:10px;background:rgba(34,211,197,.12)">'+o.slice(0,4).map(row).join('')+(o.length>4?'<small class="hint">+ '+(o.length-4)+' andere opties</small>':'')+'<small class="hint" style="display:block;margin-top:4px">Prijzen van je eigen passen zijn door jou ingevuld. Werkelijk tarief kan afwijken.</small></div>';
 }
+const PASS_PRESETS=[
+ {k:'anwb',name:'ANWB Laadpas (gratis)',mode:'paal',opslag:0,start:0.89},
+ {k:'anwb2',name:'ANWB Laadpas (abonnement € 3,99)',mode:'paal',opslag:0,start:0},
+ {k:'vf',name:'Vattenfall InCharge',mode:'paal',opslag:0,start:0.35,noStartAt:'Vattenfall'},
+ {k:'shell',name:'Shell Recharge (Basic)',mode:'paal',opslag:0,start:0.35},
+ {k:'eneco',name:'Eneco eMobility (zonder abonnement)',mode:'paal',opslag:0,start:0.39,noStartAt:'Eneco'},
+ {k:'plug',name:'Plugsurfing',mode:'paal',opslag:0,start:0},
+ {k:'fastned',name:'Fastned (zonder abonnement)',mode:'vast',perKwh:0.77,opslag:0,start:0,ops:'Fastned'},
+ {k:'fastnedgold',name:'Fastned Gold (€ 5,99 per maand)',mode:'vast',perKwh:0.54,opslag:0,start:0,ops:'Fastned'},
+ {k:'tesla',name:'Tesla Supercharger (tarief van de paal)',mode:'paal',opslag:0,start:0,ops:'Tesla'},
+ {k:'eflux',name:'E-Flux by Road',mode:'paal',opslag:0,start:0},
+ {k:'own',name:'',mode:'vast',opslag:0,start:0}
+];
 function passEditorHtml(){
  const a=loadPasses();
- const inp='style="width:100%"';
  let h='<details id="passEditor" class="more" style="margin:10px 0"'+(window.passOpen?' open':'')+'><summary><b>Mijn laadpassen en prijzen</b> ('+a.length+')</summary><div style="display:grid;gap:8px;margin-top:8px">';
- h+=a.map((q,i)=>'<div class="result" style="padding:8px;display:grid;gap:4px"><b>'+esc(q.name)+'</b><span>'+eur(q.perKwh)+'/kWh'+(Number(q.start)?' + '+eur(q.start)+' start':'')+(q.operators?' · alleen bij: '+esc(q.operators):' · overal')+'</span><button type="button" class="secondary passDel" data-i="'+i+'">Verwijderen</button></div>').join('');
- h+='<div class="result" style="padding:8px;display:grid;gap:6px"><label for="passName">Naam pas of app</label><input id="passName" placeholder="Bijv. Vattenfall InCharge" maxlength="40"/><label for="passPrice">Prijs per kWh (€)</label><input id="passPrice" inputmode="decimal" placeholder="0,33"/><label for="passStart">Startkosten (€, optioneel)</label><input id="passStart" inputmode="decimal" placeholder="0"/><label for="passOps">Alleen bij exploitant(en), gescheiden door komma (optioneel)</label><input id="passOps" placeholder="Leeg = overal. Bijv. Vattenfall, Allego" maxlength="80"/><button type="button" id="passAdd">Pas toevoegen</button></div></div></details>';
+ h+=a.map((q,i)=>'<div class="result" style="padding:8px;display:grid;gap:4px"><b>'+esc(q.name)+'</b><span>'+(q.mode==='paal'?'Paalprijs'+(Number(q.opslag)?' + '+eur(q.opslag)+'/kWh opslag':' (geen opslag)'):eur(q.perKwh)+'/kWh vast')+(Number(q.start)?' · '+eur(q.start)+' start'+(q.noStartAt?' (niet bij '+esc(q.noStartAt)+')':''):'')+(q.operators?' · alleen bij: '+esc(q.operators):'')+'</span><button type="button" class="secondary passDel" data-i="'+i+'">Verwijderen</button></div>').join('');
+ h+='<div class="result" style="padding:8px;display:grid;gap:6px"><label for="passPreset">Kies een laadpas of app</label><select id="passPreset">'+PASS_PRESETS.map(q=>'<option value="'+q.k+'">'+(q.name||'Andere pas (eigen vaste prijs per kWh)')+'</option>').join('')+'</select>'
+ +'<label for="passName">Naam</label><input id="passName" maxlength="40"/>'
+ +'<label for="passMode">Prijs per kWh</label><select id="passMode"><option value="paal">Tarief van de paal (+ opslag)</option><option value="vast">Vaste prijs</option></select>'
+ +'<div id="passFixedWrap"><label for="passPrice">Vaste prijs per kWh (€)</label><input id="passPrice" inputmode="decimal" placeholder="0,33"/></div>'
+ +'<label for="passOpslag">Opslag per kWh (€, bij tarief van de paal)</label><input id="passOpslag" inputmode="decimal" placeholder="0"/>'
+ +'<label for="passStart">Startkosten per sessie (€)</label><input id="passStart" inputmode="decimal" placeholder="0"/>'
+ +'<label for="passOps">Alleen bij exploitant(en), gescheiden door komma (optioneel)</label><input id="passOps" placeholder="Leeg = overal" maxlength="80"/>'
+ +'<small class="hint">Voorgevulde bedragen zijn indicaties van de aanbieder-sites en kunnen veranderen. Controleer ze in de app van je pas; opslag staat standaard op 0 omdat die niet overal openbaar is.</small>'
+ +'<button type="button" id="passAdd">Pas toevoegen</button></div></div></details>';
  return h;
 }
+function passFillPreset(){
+ const k=$('passPreset').value,q=PASS_PRESETS.find(x=>x.k===k)||PASS_PRESETS[PASS_PRESETS.length-1];
+ $('passName').value=q.name;$('passMode').value=q.mode;$('passOpslag').value=q.opslag?String(q.opslag).replace('.',','):'';$('passStart').value=q.start?String(q.start).replace('.',','):'';$('passOps').value=q.ops||'';$('passPrice').value=q.perKwh?String(q.perKwh).replace('.',','):'';
+ $('passFixedWrap').style.display=q.mode==='vast'?'':'none';box_noStart=q.noStartAt||'';
+}
+let box_noStart='';
 function renderPassEditor(){
  let box=$('passEditorBox');
  if(!box){const r=$('energyResults');if(!r)return;box=document.createElement('div');box.id='passEditorBox';r.parentNode.insertBefore(box,r);
+  box.addEventListener('change',e=>{if(e.target&&e.target.id==='passPreset')passFillPreset();if(e.target&&e.target.id==='passMode')$('passFixedWrap').style.display=e.target.value==='vast'?'':'none'});
   box.addEventListener('toggle',e=>{if(e.target&&e.target.id==='passEditor')window.passOpen=e.target.open},true);
   box.addEventListener('click',e=>{
    const t=e.target;if(!t)return;
    if(t.id==='passAdd'){
     const num=id=>parseFloat(String($(id).value||'').replace(',','.'));
-    const name=$('passName').value.trim(),pr=num('passPrice'),st=num('passStart')||0;
-    if(!name||!(pr>0)||pr>5){alert('Vul een naam en een prijs per kWh in (bijv. 0,33).');return}
-    const a=loadPasses();a.push({name:name,perKwh:pr,start:st>0?st:0,operators:$('passOps').value.trim()});savePasses(a);window.passOpen=true;renderPassEditor();if(energyItems.length)renderEnergyResults();
+    const name=$('passName').value.trim(),mode=$('passMode').value,pr=num('passPrice'),st=num('passStart')||0,op=num('passOpslag')||0;
+    if(!name||(mode==='vast'&&(!(pr>0)||pr>5))||op<0||op>2||st<0||st>10){alert('Vul een naam in, en bij een vaste prijs ook de prijs per kWh (bijv. 0,33).');return}
+    const a=loadPasses();a.push({name:name,mode:mode,perKwh:mode==='vast'?pr:0,opslag:mode==='paal'?op:0,start:st,noStartAt:box_noStart,operators:$('passOps').value.trim()});savePasses(a);window.passOpen=true;renderPassEditor();if(energyItems.length)renderEnergyResults();
    }else if(t.classList&&t.classList.contains('passDel')){
     const a=loadPasses();a.splice(Number(t.dataset.i),1);savePasses(a);window.passOpen=true;renderPassEditor();if(energyItems.length)renderEnergyResults();
    }
   });
  }
- box.innerHTML=passEditorHtml();
+ box.innerHTML=passEditorHtml();passFillPreset();
 }
 document.addEventListener('click',e=>{const t=e.target;if(t&&t.classList&&t.classList.contains('passOpen')){e.preventDefault();window.passOpen=true;renderPassEditor();const b=$('passEditorBox');if(b)b.scrollIntoView({behavior:'smooth',block:'center'})}});
 function energyCardHtml(x,isElectric){
