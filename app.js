@@ -2281,10 +2281,15 @@ function saveValuation(){
  $('valuationResult').innerHTML='<b>Waardering opgeslagen in dossier.</b>'+(day&&trade?'<br>Verschil dagwaarde en inruilwaarde: '+money(day-trade):'');
 }
 function clearValuation(){['valuationPlate','valuationMileage','valuationConsumerPrice','dayValue','tradeValue','valuationDate','valuationNotes'].forEach(id=>$(id).value='');$('valuationResult').textContent='Waarderingsvelden gewist. De al opgeslagen dossiergegevens blijven bewaard.';}
-function getData(){let o={};ids.forEach(k=>o[k]=v(k));o.id=currentId||'vva-'+Date.now();o.savedAt=new Date().toISOString();return o}
+function getData(){let o={};ids.forEach(k=>o[k]=v(k));
+ const pl=String(o.plate||'').replace(/[^A-Za-z0-9]/g,'').toUpperCase();
+ /* Zelfde kenteken = zelfde dossier bijwerken; ander kenteken = nieuw dossier (nooit een andere auto overschrijven) */
+ const ex=pl?dossiers.find(x=>String(x.plate||'').replace(/[^A-Za-z0-9]/g,'').toUpperCase()===pl):null;
+ o.id=ex?ex.id:'vva-'+Date.now();o.savedAt=new Date().toISOString();return o}
 function saveRecord(){if(!v('plate')){alert('Vul eerst een kenteken in.');return}const d=getData(),i=dossiers.findIndex(x=>x.id===d.id);if(i<0)dossiers.push(d);else dossiers[i]=d;currentId=d.id;localStorage.setItem('vva_check_dossiers',JSON.stringify(dossiers));renderDossiers();renderLastVehicle();$('status').textContent='Dossier lokaal opgeslagen.'}
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function renderDossiers(){$('records').innerHTML=dossiers.length?dossiers.map((d,i)=>'<div class="dossier"><span><b>'+esc(d.plate||'Onbekend kenteken')+' – '+esc((d.make||'')+' '+(d.model||''))+'</b><br><small>'+new Date(d.savedAt).toLocaleString('nl-NL')+'</small></span><span><button class="secondary" onclick="loadDossier('+i+')">Open</button> <button class="secondary" onclick="deleteDossier('+i+')">Verwijder</button></span></div>').join(''):'Nog geen dossiers opgeslagen.'}
+function renderDossiers(){const fd=x=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(x||''));return m?m[3]+'-'+m[2]+'-'+m[1]:esc(x||'')};
+ $('records').innerHTML=dossiers.length?dossiers.map((d,i)=>'<div class="dossier"><span><b>'+esc(d.plate||'Onbekend kenteken')+' – '+esc((d.make||'')+' '+(d.model||''))+'</b><br><small>'+(d.apk?'APK tot '+fd(d.apk)+' · ':'')+(d.km?(isNaN(Number(d.km))?esc(d.km):Number(d.km).toLocaleString('nl-NL'))+' km · ':'')+'opgeslagen '+new Date(d.savedAt).toLocaleString('nl-NL')+'</small></span><span><button class="secondary" onclick="loadDossier('+i+')">Open</button> <button class="secondary" onclick="deleteDossier('+i+')">Verwijder</button></span></div>').join(''):'Nog geen dossiers opgeslagen. Zoek een kenteken op en kies “Opslaan in dossier”.'}
 function loadDossier(i){const d=dossiers[i];ids.forEach(k=>set(k,d[k]||''));currentId=d.id;showTab('vehicle',document.querySelector('.tab'))}
 function deleteDossier(i){if(confirm('Dossier verwijderen uit deze browser?')){dossiers.splice(i,1);localStorage.setItem('vva_check_dossiers',JSON.stringify(dossiers));renderDossiers()}}
 function newRecord(){if(!confirm('Nieuw leeg dossier starten?'))return;ids.forEach(k=>{if($(k)&&k!=='rdwsource')$(k).value=''});$('rdwsource').value='Nog niet opgehaald';currentId=null}

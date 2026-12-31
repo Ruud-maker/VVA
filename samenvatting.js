@@ -99,7 +99,7 @@
     +'<p class="sum-src">Controleer of de uitvoering klopt.</p></section>';
   }
   h+='<div class="sum-actions"><button type="button" class="sum-btn primary" id="sumAll">Alle gegevens bekijken</button>'
-   +'<button type="button" class="sum-btn" id="sumShare">🔗 Deel overzicht</button>'+(/^\d{4}-\d{2}-\d{2}$/.test(val('apk'))?'<button type="button" class="sum-btn" id="sumApk">📅 APK-herinnering</button>':'')+(ev?'<button type="button" class="sum-btn" id="sumCharge">Laadpunten in de buurt</button><a class="sum-btn" href="'+esc(cmpHref(make,val('model'),year,net||gross))+'">EV’s vergelijken</a>':'')+'</div>'
+   +'<button type="button" class="sum-btn" id="sumSave">💾 Opslaan in dossier</button>'+'<button type="button" class="sum-btn" id="sumShare">🔗 Deel overzicht</button>'+(/^\d{4}-\d{2}-\d{2}$/.test(val('apk'))?'<button type="button" class="sum-btn" id="sumApk">📅 APK-herinnering</button>':'')+(ev?'<button type="button" class="sum-btn" id="sumCharge">Laadpunten in de buurt</button><a class="sum-btn" href="'+esc(cmpHref(make,val('model'),year,net||gross))+'">EV’s vergelijken</a>':'')+'</div>'
    +'<p class="sum-foot">Indicaties op basis van RDW en modelgegevens, geen garantie. Modelgegevens bijgewerkt op 24 december 2026. Fout gezien? <a href="mailto:vvacheck@home.nl?subject=Fout%20in%20VVA%20Check%20gegevens">Mail ons</a>.</p></div>';
   box.innerHTML=h;box.hidden=false;
   document.body.classList.add('has-sum');
@@ -107,6 +107,7 @@
   var hd=box.querySelector('.sum-head');if(stt&&hd)stt.style.scrollMarginTop=(hd.offsetHeight+12)+'px';
   var hold=window.VVA_EVHOLD&&window.VVA_EVHOLD(),hasSel=!!(stt&&stt.querySelector('#vvaEvVariantChoice'));
   if(plate!==scrolledFor&&(hasSel||!hold)){scrolledFor=plate;setTimeout(function(){try{box.scrollIntoView({behavior:'auto',block:'start'});if(hasSel){var sl=el('vvaEvVariantChoice');if(sl)sl.focus({preventScroll:true})}}catch(e){}},250)}
+  var sv=el('sumSave');if(sv)sv.onclick=function(){if(typeof saveRecord==='function'){saveRecord();sv.textContent='✓ Opgeslagen'}};
   var shr=el('sumShare');if(shr)shr.onclick=function(){var code=String(plate).replace(/[^A-Za-z0-9]/g,'').toUpperCase(),link='https://vvacheck.nl/?kenteken='+code,t='VVA Check overzicht voor '+plate;
    if(navigator.share){navigator.share({title:t,url:link}).catch(function(){})}
    else if(navigator.clipboard){navigator.clipboard.writeText(link).then(function(){shr.textContent='✓ Link gekopieerd'},function(){window.prompt('Kopieer deze link',link)})}

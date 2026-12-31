@@ -1,12 +1,12 @@
 /* VVA Check service worker.
    Verhoog VERSION bij elke wijziging aan index.html, app.js, styles.css, consent.js of pwa.js,
    zodat gebruikers de nieuwe versie krijgen. */
-const VERSION = 'v84';
+const VERSION = 'v85';
 const CACHE = 'vva-check-' + VERSION;
 
 // Moet allemaal bestaan, anders mislukt de installatie.
 const CORE = [
-  './', 'index.html', 'styles.css', 'app.js', 'consent.js', 'pwa.js', 'evnieuws.js','samenvatting.js','stroomprijs.js',
+  './', 'index.html', 'styles.css', 'app.js', 'consent.js', 'pwa.js', 'evnieuws.js','samenvatting.js','stroomprijs.js','export-excel.js',
   'volvo-ex30.webp', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
   'icons/apple-touch-icon.png', 'icons/favicon-64.png'
