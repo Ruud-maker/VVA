@@ -319,3 +319,11 @@ details.fold#uitlegNieuws>section{margin:0 12px 12px!important}
 .tabs .tab{padding:10px 14px!important;font-size:14px!important}
 #energyFilterFold>#energyFilters{border-radius:0 0 16px 16px;margin:0!important}
 @media(max-width:560px){.tabs{flex-wrap:wrap!important;overflow-x:visible!important}.tabs .tab{flex:1 1 30%!important;padding:10px 6px!important;font-size:13.5px!important}}
+
+/* v82 voorbeeldresultaat */
+#vvaSummary:not([hidden])+#vvaExample{display:none}
+#vvaExample{margin:0 0 12px;padding:12px 14px;border:1px dashed #22D3C5}
+#vvaExample h2{font-size:16px;margin:6px 0 8px}
+#vvaExample .ex-tag{display:inline-block;font-size:12px;font-weight:700;color:#0B1B3A;background:#22D3C5;border-radius:999px;padding:2px 10px}
+#vvaExample .ex-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+#vvaExample .ex-list li{display:flex;flex-direction:column;gap:1px;font-size:14px}

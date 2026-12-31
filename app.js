@@ -747,7 +747,7 @@ async function getNdwChargingStations(limit=12){
  if(!r||!r.ok){
   // Rechtstreeks lukt niet (bijvoorbeeld door CORS): probeer de VVA Worker
   let w=null;try{w=await fetch('https://vva-ai-kenteken.vangompelruud.workers.dev/ndw?bbox='+encodeURIComponent(bbox))}catch(e){w=null}
-  if(!w||!w.ok)throw Error('niet bereikbaar'+(r?' (HTTP '+r.status+')':'')+(w?', Worker HTTP '+w.status:', Worker onbereikbaar'));
+  if(!w||!w.ok){let why='';try{if(w){const j=await w.clone().json();why=j&&j.error?': '+String(j.error).slice(0,200):''}}catch(_){}throw Error('niet bereikbaar'+(r?' (HTTP '+r.status+')':'')+(w?', Worker HTTP '+w.status+why:', Worker onbereikbaar'))}
   r=w;
  }
  const data=await r.json();
@@ -3090,7 +3090,7 @@ try { localStorage.removeItem('vvaAdminCode'); } catch (e) { /* opslag kan geblo
   try{r=await withTimeout(fetch('https://dotnl.ndw.nu/api/rest/geojson/dynamic-road-status/charge-point-data/v1/features?bbox='+encodeURIComponent(bbox)),9000)}catch(e){r=null}
   if(!r||!r.ok){
    let w=null;try{w=await withTimeout(fetch('https://vva-ai-kenteken.vangompelruud.workers.dev/ndw?bbox='+encodeURIComponent(bbox)),12000)}catch(e){w=null}
-   if(!w||!w.ok)throw Error('NDW niet bereikbaar'+(w?' (Worker HTTP '+w.status+')':''));
+   if(!w||!w.ok){let why='';try{if(w){const j=await w.clone().json();why=j&&j.error?': '+String(j.error).slice(0,200):''}}catch(_){}throw Error('NDW niet bereikbaar'+(w?' (Worker HTTP '+w.status+why+')':''))}
    r=w;
   }
   const data=await r.json();
