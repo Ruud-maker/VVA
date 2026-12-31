@@ -99,7 +99,7 @@
     +'<p class="sum-src">Controleer of de uitvoering klopt.</p></section>';
   }
   h+='<div class="sum-actions"><button type="button" class="sum-btn primary" id="sumAll">Alle gegevens bekijken</button>'
-   +(ev?'<button type="button" class="sum-btn" id="sumCharge">Laadpunten in de buurt</button><a class="sum-btn" href="'+esc(cmpHref(make,val('model'),year,net||gross))+'">EV’s vergelijken</a>':'')+'</div>'
+   +'<button type="button" class="sum-btn" id="sumShare">🔗 Deel overzicht</button>'+(/^\d{4}-\d{2}-\d{2}$/.test(val('apk'))?'<button type="button" class="sum-btn" id="sumApk">📅 APK-herinnering</button>':'')+(ev?'<button type="button" class="sum-btn" id="sumCharge">Laadpunten in de buurt</button><a class="sum-btn" href="'+esc(cmpHref(make,val('model'),year,net||gross))+'">EV’s vergelijken</a>':'')+'</div>'
    +'<p class="sum-foot">Indicaties op basis van RDW en modelgegevens, geen garantie. Modelgegevens bijgewerkt op 24 december 2026. Fout gezien? <a href="mailto:vvacheck@home.nl?subject=Fout%20in%20VVA%20Check%20gegevens">Mail ons</a>.</p></div>';
   box.innerHTML=h;box.hidden=false;
   document.body.classList.add('has-sum');
@@ -107,6 +107,14 @@
   var hd=box.querySelector('.sum-head');if(stt&&hd)stt.style.scrollMarginTop=(hd.offsetHeight+12)+'px';
   var hold=window.VVA_EVHOLD&&window.VVA_EVHOLD(),hasSel=!!(stt&&stt.querySelector('#vvaEvVariantChoice'));
   if(plate!==scrolledFor&&(hasSel||!hold)){scrolledFor=plate;setTimeout(function(){try{box.scrollIntoView({behavior:'auto',block:'start'});if(hasSel){var sl=el('vvaEvVariantChoice');if(sl)sl.focus({preventScroll:true})}}catch(e){}},250)}
+  var shr=el('sumShare');if(shr)shr.onclick=function(){var code=String(plate).replace(/[^A-Za-z0-9]/g,'').toUpperCase(),link='https://vvacheck.nl/?kenteken='+code,t='VVA Check overzicht voor '+plate;
+   if(navigator.share){navigator.share({title:t,url:link}).catch(function(){})}
+   else if(navigator.clipboard){navigator.clipboard.writeText(link).then(function(){shr.textContent='✓ Link gekopieerd'},function(){window.prompt('Kopieer deze link',link)})}
+   else window.prompt('Kopieer deze link',link)};
+  var ak=el('sumApk');if(ak)ak.onclick=function(){var d=val('apk').replace(/-/g,''),dt=new Date(val('apk')+'T12:00:00');dt.setDate(dt.getDate()-28);
+   var r=dt.toISOString().slice(0,10).replace(/-/g,''),n=new Date(dt.getTime()+86400000).toISOString().slice(0,10).replace(/-/g,'');
+   var ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//VVA Check//NL','BEGIN:VEVENT','UID:apk-'+d+'-'+String(plate).replace(/\W/g,'')+'@vvacheck.nl','DTSTAMP:'+new Date().toISOString().replace(/[-:]|\.\d+/g,''),'DTSTART;VALUE=DATE:'+r,'DTEND;VALUE=DATE:'+n,'SUMMARY:APK vernieuwen '+plate+' (verloopt '+val('apk').split('-').reverse().join('-')+')','DESCRIPTION:Plan tijdig een APK-keuring. Gemaakt met vvacheck.nl','END:VEVENT','END:VCALENDAR'].join('\r\n');
+   var u=URL.createObjectURL(new Blob([ics],{type:'text/calendar'})),l=document.createElement('a');l.href=u;l.download='apk-herinnering.ics';document.body.appendChild(l);l.click();l.remove();setTimeout(function(){URL.revokeObjectURL(u)},3000)};
   var all=el('sumAll');if(all)all.onclick=function(){var t=el('vehicle');if(t)t.scrollIntoView({behavior:'smooth',block:'start'})};
   var ch=el('sumCharge');if(ch)ch.onclick=function(){var t=el('tab-energy');if(t)t.click();var s=el('energy');if(s)s.scrollIntoView({behavior:'smooth',block:'start'})};
   var ins=box.querySelectorAll('.sum-form input');

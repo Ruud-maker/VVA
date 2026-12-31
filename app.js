@@ -3241,3 +3241,6 @@ try { localStorage.removeItem('vvaAdminCode'); } catch (e) { /* opslag kan geblo
   finally{try{if(document.getElementById('photoMarketSearchLinks'))preparePhotoMarketSearch(true)}catch(e){console.debug('[VVA]',e)}}
  };
 })();
+
+;(function(){try{var m=/[?&]kenteken=([A-Za-z0-9-]{4,8})(?:&|$)/.exec(location.search);if(!m)return;var run=function(){var i=document.getElementById('plate');if(!i||typeof lookupRDW!=='function')return;i.value=m[1].toUpperCase();if(typeof formatPlate==='function'){try{i.value=formatPlate(i.value)||i.value}catch(e){}}lookupRDW()};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(run,300)});else setTimeout(run,300)}catch(e){}})();
