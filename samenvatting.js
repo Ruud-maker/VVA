@@ -44,6 +44,21 @@
    return row('ok','Geen openstaande terugroepacties','Gecontroleerd bij de RDW');
   }catch(e){return row('info','Terugroepacties onbekend','')}
  }
+
+ function odoRow(){
+  var j=(val('odometerJudgement')||'').trim(),y=val('odometerYear');if(!j)return '';
+  var sub=y?'Laatste tellerregistratie in '+y:'Oordeel van de RDW';
+  if(/^logisch/i.test(j))return row('ok','Tellerstand logisch',sub);
+  if(/onlogisch/i.test(j))return row('warn','Tellerstand onlogisch',sub+' · vraag de verkoper om nadere uitleg');
+  return row('info','Tellerstand: '+j,sub);
+ }
+ function defectRow(){
+  var raw=val('defectsData');if(!raw)return '';
+  try{var a=JSON.parse(raw);if(!a.length)return row('ok','Geen vastgelegde APK-gebreken','Volgens RDW open data');
+   var n=a.reduce(function(t,x){return t+(x.n||1)},0),last=a[0],txt=(last.desc||'').slice(0,70);
+   return row(n>3?'warn':'info',n+' APK-gebrek'+(n>1?'en':'')+' vastgelegd','Laatste: '+dateNl(last.date)+(txt?' · '+txt:'')+' · zie APK-gebreken');
+  }catch(e){return ''}
+ }
  function stat(label,value,unit){return '<div class="sum-stat"><span>'+esc(label)+'</span><b>'+(value?esc(value)+' <small>'+esc(unit)+'</small>':'–')+'</b></div>'}
  function fmtNum(x){var n=num(x);return n>0?nl(n,n%1?1:0):''}
  function isEv(){return /elektr/i.test(val('fuel'))||!!(val('evReferenceKwh')||val('rdwBatteryNet')||val('battery'))}
@@ -75,7 +90,7 @@
   var h='<div class="sum-head"><div class="sum-brand"><span class="sum-logo" aria-hidden="true">⚡</span>VVA Check</div>'
    +'<div class="sum-plate"><i>NL</i><b>'+esc(plate)+'</b></div><h2>'+esc(title)+'</h2><p>'+esc(sub)+'</p></div><div class="sum-slot" id="sumSlot"></div><div class="sum-body">';
   h+='<section class="sum-card"><h3>In één blik</h3>'+apkRow()+recallRow();
-  h+=ageRow();
+  h+=ageRow()+odoRow()+defectRow();
   h+='</section>';
   if(ev){
    h+='<section class="sum-card"><h3>Accu en laden</h3><div class="sum-grid">'
@@ -113,7 +128,7 @@
   var out=el('sumCost');if(out)out.innerHTML=costHtml(np,okp(c)?c:0);
  }
  function sigOf(){
-  return ['plate','make','model','first','fuel','body','apk','recallsData','evReferenceKwh','rdwBatteryNet','battery','evWltp','range','evAcPower','rdwAcCharge','evDcPower','rdwDcCharge','evConsumption','rdwEvConsumption','evSoh'].map(val).join('|')+'|'+((el('recallSummary')||{}).textContent||'').slice(0,40)+'|'+((el('evSpecLookupStatus')||{}).textContent||'').length+'|'+(document.querySelector('#evSpecLookupStatus select')?'s':'');
+  return ['plate','make','model','first','fuel','body','apk','recallsData','defectsData','odometerJudgement','odometerYear','evReferenceKwh','rdwBatteryNet','battery','evWltp','range','evAcPower','rdwAcCharge','evDcPower','rdwDcCharge','evConsumption','rdwEvConsumption','evSoh'].map(val).join('|')+'|'+((el('recallSummary')||{}).textContent||'').slice(0,40)+'|'+((el('evSpecLookupStatus')||{}).textContent||'').length+'|'+(document.querySelector('#evSpecLookupStatus select')?'s':'');
  }
  function tick(){
   if(document.hidden)return;

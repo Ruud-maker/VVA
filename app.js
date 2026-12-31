@@ -299,6 +299,33 @@ async function fetchRdwJsonWithFallback(url){
  throw Error('RDW-opvraging mislukt. Controleer of de VVA Cloudflare Worker is bijgewerkt en probeer opnieuw. Technische melding: '+(lastError?.message||'onbekende fout'));
 }
 
+
+async function lookupDefects(){
+ const plate=cleanPlate(v('plate')),sum=$('defectSummary'),list=$('defectList'),data=$('defectsData');
+ if(!sum)return;
+ if(!plate){sum.textContent='Vul eerst een kenteken in.';return}
+ sum.textContent='Gebreken uit eerdere keuringen worden opgehaald…';list.innerHTML='';data.value='';
+ try{
+  const r=await fetch('https://opendata.rdw.nl/resource/a34c-vvps.json?kenteken='+encodeURIComponent(plate)+'&$limit=200');
+  if(!r.ok)throw Error('HTTP '+r.status);
+  const rows=await r.json();
+  if(!rows.length){sum.innerHTML='<b>Geen vastgelegde gebreken</b><br>Voor dit kenteken staan geen geconstateerde gebreken in de RDW-open data.';data.value='[]';return}
+  const ids=[...new Set(rows.map(x=>x.gebrek_identificatie).filter(Boolean))].filter(x=>/^[A-Za-z0-9]+$/.test(x)).slice(0,60);
+  let desc={};
+  if(ids.length){
+   try{const q="gebrek_identificatie in("+ids.map(x=>"'"+x+"'").join(',')+")";
+    const d=await fetch('https://opendata.rdw.nl/resource/hx2c-gt7k.json?$where='+encodeURIComponent(q)+'&$limit=100');
+    if(d.ok)(await d.json()).forEach(x=>{desc[x.gebrek_identificatie]=x.gebrek_omschrijving||''});}catch(_){}
+  }
+  const recs=rows.map(x=>({date:String(x.meld_datum_door_keuringsinstantie_dt||'').slice(0,10),n:Number(x.aantal_gebreken_geconstateerd)||1,id:x.gebrek_identificatie||'',desc:desc[x.gebrek_identificatie]||'',kind:x.soort_erkenning_omschrijving||''}));
+  recs.sort((a,b)=>b.date.localeCompare(a.date));
+  data.value=JSON.stringify(recs);
+  const total=recs.reduce((t,x)=>t+x.n,0),last=recs[0].date;
+  sum.innerHTML='<b>'+total+' geconstateerd(e) gebrek(en) in '+new Set(recs.map(x=>x.date)).size+' keuring(en)</b><br>Laatste vastlegging: '+esc(last||'onbekend')+'.';
+  list.innerHTML=recs.slice(0,30).map(x=>'<div class="result" style="margin-top:8px;padding:10px"><b>'+esc(x.date||'datum onbekend')+'</b>'+(x.n>1?' · '+x.n+'×':'')+'<br>'+esc(x.desc||('Gebrek '+x.id))+(x.kind?'<br><small class="hint">'+esc(x.kind)+'</small>':'')+'</div>').join('');
+ }catch(e){sum.textContent='Gebreken ophalen is niet gelukt ('+e.message+'). Probeer opnieuw.'}
+}
+
 async function lookupRDW(){
  const requestId=++rdwLookupSequence;
  const plate=cleanPlate(v('plate'));
@@ -307,7 +334,7 @@ async function lookupRDW(){
  clearVehicleEvData(plate);
  $('status').textContent='RDW-voertuiggegevens en brandstofgegevens worden opgehaald via de beveiligde VVA-koppeling…';clearVehiclePhoto();clearEnergyResults('Voertuig gewijzigd; zoek laadpunten opnieuw.');
  const clear=['importStatus','apkStatus','make','model','first','nlfirst','km','category','body','color','fuel','power','epower','battery','range','mass','catalogue','apk','co2','emission','seats','doors','cylinders','displacement','massEmpty','maxMass','towBraked','towUnbraked','length','width','height','wheelbase','euroCategory','vehicleType','regDate','grossBpmRdw','fuelCombined','fuelCity','fuelOutside','co2Weighted','emissionCode','electricPower','hybridClass','odometerJudgement','odometerYear','evDriveType','rdwBatteryNet','rdwAcCharge','rdwDcCharge','rdwEvConsumption','rdwEvSpecSource'];
- clear.forEach(id=>{const el=$(id);if(el)el.value=''});syncMarketProfile();$('rdwsource').value='Bezig…';
+ clear.forEach(id=>{const el=$(id);if(el)el.value=''});{const dd=$('defectsData');if(dd)dd.value='';const ds=$('defectSummary');if(ds)ds.textContent='Voer eerst een kentekenopvraging uit; de gebreken uit eerdere keuringen verschijnen dan hier.';const dl=$('defectList');if(dl)dl.innerHTML=''}syncMarketProfile();$('rdwsource').value='Bezig…';
  try{
   const mainUrl='https://opendata.rdw.nl/resource/m9d7-ebf2.json?kenteken='+encodeURIComponent(plate)+'&$limit=1';
   const mainResult=await fetchRdwJsonWithFallback(mainUrl);
@@ -381,7 +408,7 @@ async function lookupRDW(){
   autoFillEvFromVehicle('RDW Open Data');
   lookupEvSpecsFromDataset(requestId,plate).then(()=>{if(requestId===rdwLookupSequence&&cleanPlate(v('plate'))===plate)syncEvSpecsToRdw();}).catch(()=>{});
   $('status').textContent='RDW-gegevens opgehaald. '+fuelNote+'. Batterijcapaciteit en laadvermogen worden alleen aangevuld uit een passende technische bron; batterijgezondheid vereist een echte meting.';
-  await updateVehiclePhoto();if(requestId!==rdwLookupSequence)return;saveLastVehicle();await lookupRecalls();
+  await updateVehiclePhoto();if(requestId!==rdwLookupSequence)return;saveLastVehicle();await lookupRecalls();lookupDefects();
  }catch(e){
   if(requestId!==rdwLookupSequence)return;
   let restored=false;
