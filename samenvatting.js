@@ -96,7 +96,7 @@
    h+='<section class="sum-card"><h3>Accu en laden</h3><div class="sum-grid">'
     +stat(net?'Bruikbare accu':'Accu (bruto)',fmtNum(cap),'kWh')+stat('Actieradius (WLTP)',fmtNum(range),'km')
     +stat('Laden thuis (AC)',fmtNum(ac),'kW')+stat('Snelladen (DC)',fmtNum(dc),'kW')+'</div>'
-    +'<p class="sum-src">Bron: RDW en OpenEV Data. Controleer of de uitvoering klopt.</p></section>';
+    +'<p class="sum-src">Controleer of de uitvoering klopt.</p></section>';
    h+='<section class="sum-card"><h3>Wat kost 100 km?</h3><div id="sumCost">'+costHtml(p,num(cons))+'</div>'
     +'<details class="sum-prices"'+(cons?'':' open')+'><summary>Prijzen en verbruik aanpassen</summary><div class="sum-form">'
     +'<label>Stroomprijs (€ per kWh)<input id="sumEp" inputmode="decimal" value="'+esc(String(p.ep).replace('.',','))+'"></label>'

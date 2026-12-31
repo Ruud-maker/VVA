@@ -110,14 +110,14 @@
 <div class="result" id="recallSummary">Voer eerst een kentekenopvraging uit en controleer daarna de terugroepacties.</div>
 <div aria-live="polite" id="recallList"></div>
 <input id="recallsData" type="hidden" value=""/>
-<p class="hint">Bron: officiële RDW-datasets Terugroep_actie_status, Terugroep_actie en Terugroep_actie_risico. Status O = openstaand; P = producent heeft herstel gemeld. <a href="https://ovi.rdw.nl/" rel="noopener" target="_blank">Controleer ook in de officiële RDW-kentekencheck</a>.</p>
+<p class="hint">Status O = openstaand; P = producent heeft herstel gemeld. <a href="https://ovi.rdw.nl/" rel="noopener" target="_blank">Controleer ook in de officiële RDW-kentekencheck</a>.</p>
 </div></div>
 <div class="panel card" style="margin-top:18px"><div class="cardhead">🔧 APK-gebreken (RDW)</div><div class="cardbody">
 <div class="actions"><button onclick="lookupDefects()">Gebreken controleren</button></div>
 <div class="result" id="defectSummary">Voer eerst een kentekenopvraging uit; de gebreken uit eerdere keuringen verschijnen dan hier.</div>
 <div aria-live="polite" id="defectList"></div>
 <input id="defectsData" type="hidden" value=""/>
-<p class="hint">Bron: RDW Open Data (Geconstateerde Gebreken en Gebreken), licentie CC0. Het overzicht toont alleen gebreken die bij keuringen zijn vastgelegd; het zegt niets over de huidige staat van de auto.</p>
+<p class="hint">Het overzicht toont alleen gebreken die bij keuringen zijn vastgelegd; het zegt niets over de huidige staat van de auto.</p>
 </div></div>
 <div class="panel card" id="photoMarketPanel">
  <div class="cardhead">📊 Vergelijkbare occasions op basis van RDW</div>
@@ -311,7 +311,7 @@
 </div></div></section>
 <section class="panel footer"><div class="actions"><button class="secondary" onclick="window.print()">▤ PDF rapport</button><button class="secondary" onclick="exportCSV()">▦ Excel / CSV export</button><button class="secondary" onclick="exportJSON()">CSV / JSON</button><button class="secondary" onclick="window.print()">▣ Printen</button><button class="secondary" onclick="showTab('dossier',document.querySelectorAll('.tab')[4])">◉ Voorbeeld rapport</button></div><div class="rvg">© RVG</div></section>
 <p class="hint" style="text-align:center"><a href="uitleg.html">Alle uitleg</a> · <a href="nieuw.html">Wat is er nieuw</a> · <a href="over-ons.html">Over ons</a> · <a href="contact.html">Contact</a> · <a href="privacy.html">Privacy</a></p>
-<p class="hint" id="appVersion" style="text-align:center;margin:2px 0 10px"><small>Versie 75 · 31-12-2026</small></p>
+<p class="hint" id="appVersion" style="text-align:center;margin:2px 0 10px"><small>Versie 76 · 31-12-2026</small></p>
 <p class="hint" style="text-align:center">VVA Check – Vehicle Verification Assistant · Alles over jouw auto. Met één kenteken.</p>
 <p style="text-align:center;margin:10px 0"><button type="button" class="secondary" id="installApp" hidden>📲 Installeer als app</button><span class="hint" id="iosInstallHint" hidden>Installeren op iPhone of iPad: tik op Deel en kies “Zet op beginscherm”.</span></p>
 <section class="panel" id="watDoetVva" style="padding:14px 16px;margin-top:10px"><b>Wat doet VVA Check?</b><ol class="hint" id="watDoetStappen" style="margin:6px 0 0;padding-left:20px"><li><b>Kenteken invoeren</b> of een foto van het kenteken maken.</li><li><b>Controleren</b>: APK, terugroepacties, tellerstand en voertuiggegevens uit RDW-bronnen.</li><li><b>Laden</b>: laadpunten in de buurt met live beschikbaarheid en de kosten van een lading voor jouw auto.</li></ol><p class="hint" style="margin:8px 0 0">Koop je een occasion? Lees de <a href="occasion-controleren.html">checklist voor het controleren van een occasion</a>.</p></section>
