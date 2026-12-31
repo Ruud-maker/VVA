@@ -97,13 +97,6 @@
     +stat(net?'Bruikbare accu':'Accu (bruto)',fmtNum(cap),'kWh')+stat('Actieradius (WLTP)',fmtNum(range),'km')
     +stat('Laden thuis (AC)',fmtNum(ac),'kW')+stat('Snelladen (DC)',fmtNum(dc),'kW')+'</div>'
     +'<p class="sum-src">Controleer of de uitvoering klopt.</p></section>';
-   h+='<section class="sum-card"><h3>Wat kost 100 km?</h3><div id="sumCost">'+costHtml(p,num(cons))+'</div>'
-    +'<details class="sum-prices"'+(cons?'':' open')+'><summary>Prijzen en verbruik aanpassen</summary><div class="sum-form">'
-    +'<label>Stroomprijs (€ per kWh)<input id="sumEp" inputmode="decimal" value="'+esc(String(p.ep).replace('.',','))+'"></label>'
-    +'<label>Verbruik elektrisch (kWh per 100 km)<input id="sumCons" inputmode="decimal" value="'+esc(String(cons||'').replace('.',','))+'"></label>'
-    +'<label>Benzineprijs (€ per liter)<input id="sumPp" inputmode="decimal" value="'+esc(String(p.pp).replace('.',','))+'"></label>'
-    +'<label>Benzineverbruik (liter per 100 km)<input id="sumPl" inputmode="decimal" value="'+esc(String(p.pl).replace('.',','))+'"></label>'
-    +'</div><p class="hint">De getoonde prijzen zijn voorbeeldwaarden. Vul je eigen prijzen in; ze blijven op dit apparaat bewaard.</p></details></section>';
   }
   h+='<div class="sum-actions"><button type="button" class="sum-btn primary" id="sumAll">Alle gegevens bekijken</button>'
    +(ev?'<button type="button" class="sum-btn" id="sumCharge">Laadpunten in de buurt</button><a class="sum-btn" href="'+esc(cmpHref(make,val('model'),year,net||gross))+'">EV’s vergelijken</a>':'')+'</div>'

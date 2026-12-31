@@ -276,3 +276,12 @@ body.has-sum .vsum{display:none!important}
 .sum-btn.primary{background:#22D3C5;border-color:#22D3C5}
 .sum-foot{margin:0;text-align:center;font-size:12px;color:#44546f}.sum-foot a{color:#0B4FB3}
 @media(min-width:760px){.sum-body{grid-template-columns:repeat(3,1fr)}.sum-actions,.sum-foot{grid-column:1/-1;display:flex}.sum-actions{gap:10px}.sum-btn{padding:13px 22px}.sum-form{grid-template-columns:1fr}}
+
+#stroomPrijs summary{cursor:pointer}
+#stroomPrijs .sp-best{margin:10px 0;padding:10px 12px;border-radius:12px;background:rgba(34,211,197,.14);display:grid;gap:2px}
+#stroomPrijs .sp-bars{display:grid;gap:4px;margin:8px 0;max-height:360px;overflow:auto}
+#stroomPrijs .sp-row{display:grid;grid-template-columns:110px 1fr 46px;gap:8px;align-items:center;font-size:13px}
+#stroomPrijs .sp-row i{display:block;height:10px;border-radius:5px;background:#94a3b8}
+#stroomPrijs .sp-row.best i{background:#22D3C5}
+#stroomPrijs .sp-row.best{font-weight:700}
+#stroomPrijs .sp-row b{text-align:right}
