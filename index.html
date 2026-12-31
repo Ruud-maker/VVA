@@ -58,7 +58,7 @@
 </div>
 <div id="evSpecLookupStatus" hidden class="result" role="status" aria-live="polite" style="margin:10px 0">Na invoer van een kenteken raadpleegt VVA de RDW-gegevens en bepaalt automatisch of het om een BEV of PHEV gaat. Aanvullende modelgegevens worden alleen ingevuld als de uitvoering betrouwbaar kan worden herkend.</div>
 <div class="columns">
-<div class="panel card"><div class="cardhead">🚘 Voertuiggegevens (RDW)</div><div class="cardbody"><div class="vehiclegrid">
+<details class="fold"><summary>🚘 Alle voertuiggegevens (RDW)</summary><div class="panel card"><div class="cardhead">🚘 Voertuiggegevens (RDW)</div><div class="cardbody"><div class="vehiclegrid">
 <label for="make">Merk</label><input id="make"/><label for="model">Model</label><input id="model"/>
 <label for="first">Datum eerste toelating</label><input id="first" type="date"/><label for="km">Tellerstand</label><input id="km" placeholder="– km" type="number"/>
 <label for="category">Voertuigcategorie</label><input id="category"/><label for="body">Carrosserie</label><input id="body"/>
@@ -103,48 +103,23 @@
 <label for="odometerJudgement">RDW-tellerstandoordeel</label><input id="odometerJudgement"/>
 <label for="odometerYear">Jaar laatste tellerregistratie</label><input id="odometerYear" type="number"/>
 <label for="rdwsource">RDW-bron / status</label><input id="rdwsource" value="Nog niet opgehaald"/>
-</div><p class="hint">De openbare RDW-kenteken-API levert deze aantallen niet rechtstreeks. Je kunt ze hierboven proberen in te lezen vanuit het officiële RDW-Voertuigrapport (PDF); controleer de herkenning altijd en sla daarna het dossier op.</p><div class="actions"><button class="secondary" onclick="saveRecord()">Dossier opslaan</button></div></div></div>
+</div><p class="hint">De openbare RDW-kenteken-API levert deze aantallen niet rechtstreeks. Je kunt ze hierboven proberen in te lezen vanuit het officiële RDW-Voertuigrapport (PDF); controleer de herkenning altijd en sla daarna het dossier op.</p><div class="actions"><button class="secondary" onclick="saveRecord()">Dossier opslaan</button></div></div></div></details>
 <div>
-<div class="panel card" style="margin-top:18px"><div class="cardhead">⚠️ Terugroepacties (RDW)</div><div class="cardbody">
+<details class="fold"><summary>⚠️ Terugroepacties (RDW)</summary><div class="panel card" style="margin-top:18px"><div class="cardhead">⚠️ Terugroepacties (RDW)</div><div class="cardbody">
 <div class="actions"><button onclick="lookupRecalls()">Terugroepacties controleren</button></div>
 <div class="result" id="recallSummary">Voer eerst een kentekenopvraging uit en controleer daarna de terugroepacties.</div>
 <div aria-live="polite" id="recallList"></div>
 <input id="recallsData" type="hidden" value=""/>
 <p class="hint">Status O = openstaand; P = producent heeft herstel gemeld. <a href="https://ovi.rdw.nl/" rel="noopener" target="_blank">Controleer ook in de officiële RDW-kentekencheck</a>.</p>
-</div></div>
-<div class="panel card" style="margin-top:18px"><div class="cardhead">🔧 APK-gebreken (RDW)</div><div class="cardbody">
+</div></div></details>
+<details class="fold"><summary>🔧 APK-gebreken (RDW)</summary><div class="panel card" style="margin-top:18px"><div class="cardhead">🔧 APK-gebreken (RDW)</div><div class="cardbody">
 <div class="actions"><button onclick="lookupDefects()">Gebreken controleren</button></div>
 <div class="result" id="defectSummary">Voer eerst een kentekenopvraging uit; de gebreken uit eerdere keuringen verschijnen dan hier.</div>
 <div aria-live="polite" id="defectList"></div>
 <input id="defectsData" type="hidden" value=""/>
 <p class="hint">Het overzicht toont alleen gebreken die bij keuringen zijn vastgelegd; het zegt niets over de huidige staat van de auto.</p>
-</div></div>
-<div class="panel card" id="photoMarketPanel">
- <div class="cardhead">📊 Vergelijkbare occasions op basis van RDW</div>
- <div class="cardbody">
-  <p class="hint">Voer bovenaan alleen het kenteken in. VVA gebruikt daarna automatisch het merk, type en bouwjaar uit de RDW-gegevens.</p>
-  <div class="result" id="photoMarketProfile" style="margin-top:10px">Na de RDW-kentekenopvraag verschijnt hier het voertuig waarmee we gaan vergelijken.</div>
-  <div class="actions" style="margin-top:12px">
-   <button type="button" onclick="preparePhotoMarketSearch()">🔎 Zoek dezelfde auto op occasionwebsites</button>
-  </div>
-  <div id="photoMarketSearchLinks" class="marketlinks" style="margin-top:10px"></div>
-  <p class="hint" style="margin-top:10px">De zoekopdrachten gebruiken exact het RDW-merk, de RDW-handelsbenaming en het bouwjaar. De websites tonen zelf de actuele advertenties en vraagprijzen. VVA leest die prijzen niet automatisch uit; daarvoor zijn officiële gegevenskoppelingen of toegestane advertentie-API's nodig. Zo voorkomen we onjuiste of verzonnen marktprijzen.</p>
-  <details style="margin-top:12px">
-   <summary><b>Handmatig prijzen vergelijken (optioneel)</b></summary>
-   <p class="hint">Je kunt hier nog steeds zelf gecontroleerde advertenties toevoegen. Dit is niet nodig om de zoeklinks te gebruiken.</p>
-   <div class="formgrid">
-    <div><label for="marketAdPlatform">Platform</label><select id="marketAdPlatform"><option>AutoScout24</option><option>Marktplaats</option><option>mobile.de</option><option>Overig</option></select></div>
-    <div><label for="marketAdPrice">Vraagprijs (€)</label><input id="marketAdPrice" type="number" min="0" step="1" placeholder="Bijv. 24950"/></div>
-    <div><label for="marketAdYear">Bouwjaar</label><input id="marketAdYear" type="number" min="1950" placeholder="2022"/></div>
-    <div><label for="marketAdKm">Kilometerstand</label><input id="marketAdKm" type="number" min="0" placeholder="45000"/></div>
-    <div style="grid-column:1/-1"><label for="marketAdUrl">Advertentielink</label><input id="marketAdUrl" type="url" placeholder="https://..."/></div>
-    <div style="grid-column:1/-1"><label for="marketAdNotes">Uitvoering / opmerkingen</label><input id="marketAdNotes" placeholder="Uitvoering, brandstof, opties, staat..."/></div>
-   </div>
-   <div class="actions"><button type="button" onclick="addMarketAd()">+ Advertentie toevoegen</button><button type="button" class="secondary" onclick="clearMarketAds()">Vergelijking leegmaken</button></div>
-   <div id="marketComparisonResults" style="margin-top:12px"></div>
-  </details>
- </div>
-</div>
+</div></div></details>
+
 </div></div>
 
 </div>
@@ -278,6 +253,32 @@
  </div>
 </section>
 <section class="tabpane" id="valuation" role="tabpanel" aria-labelledby="tab-valuation">
+<div class="panel card" id="photoMarketPanel">
+ <div class="cardhead">📊 Vergelijkbare occasions op basis van RDW</div>
+ <div class="cardbody">
+  <p class="hint">Voer bovenaan alleen het kenteken in. VVA gebruikt daarna automatisch het merk, type en bouwjaar uit de RDW-gegevens.</p>
+  <div class="result" id="photoMarketProfile" style="margin-top:10px">Na de RDW-kentekenopvraag verschijnt hier het voertuig waarmee we gaan vergelijken.</div>
+  <div class="actions" style="margin-top:12px">
+   <button type="button" onclick="preparePhotoMarketSearch()">🔎 Zoek dezelfde auto op occasionwebsites</button>
+  </div>
+  <div id="photoMarketSearchLinks" class="marketlinks" style="margin-top:10px"></div>
+  <p class="hint" style="margin-top:10px">De zoekopdrachten gebruiken exact het RDW-merk, de RDW-handelsbenaming en het bouwjaar. De websites tonen zelf de actuele advertenties en vraagprijzen. VVA leest die prijzen niet automatisch uit; daarvoor zijn officiële gegevenskoppelingen of toegestane advertentie-API's nodig. Zo voorkomen we onjuiste of verzonnen marktprijzen.</p>
+  <details style="margin-top:12px">
+   <summary><b>Handmatig prijzen vergelijken (optioneel)</b></summary>
+   <p class="hint">Je kunt hier nog steeds zelf gecontroleerde advertenties toevoegen. Dit is niet nodig om de zoeklinks te gebruiken.</p>
+   <div class="formgrid">
+    <div><label for="marketAdPlatform">Platform</label><select id="marketAdPlatform"><option>AutoScout24</option><option>Marktplaats</option><option>mobile.de</option><option>Overig</option></select></div>
+    <div><label for="marketAdPrice">Vraagprijs (€)</label><input id="marketAdPrice" type="number" min="0" step="1" placeholder="Bijv. 24950"/></div>
+    <div><label for="marketAdYear">Bouwjaar</label><input id="marketAdYear" type="number" min="1950" placeholder="2022"/></div>
+    <div><label for="marketAdKm">Kilometerstand</label><input id="marketAdKm" type="number" min="0" placeholder="45000"/></div>
+    <div style="grid-column:1/-1"><label for="marketAdUrl">Advertentielink</label><input id="marketAdUrl" type="url" placeholder="https://..."/></div>
+    <div style="grid-column:1/-1"><label for="marketAdNotes">Uitvoering / opmerkingen</label><input id="marketAdNotes" placeholder="Uitvoering, brandstof, opties, staat..."/></div>
+   </div>
+   <div class="actions"><button type="button" onclick="addMarketAd()">+ Advertentie toevoegen</button><button type="button" class="secondary" onclick="clearMarketAds()">Vergelijking leegmaken</button></div>
+   <div id="marketComparisonResults" style="margin-top:12px"></div>
+  </details>
+ </div>
+</div>
  <div class="panel card">
   <div class="cardhead">€ Dagwaarde &amp; voertuigwaardering</div>
   <div class="cardbody">
@@ -311,12 +312,14 @@
 </div></div></section>
 <section class="panel footer"><div class="actions"><button class="secondary" onclick="window.print()">▤ PDF rapport</button><button class="secondary" onclick="exportCSV()">▦ Excel / CSV export</button><button class="secondary" onclick="exportJSON()">CSV / JSON</button><button class="secondary" onclick="window.print()">▣ Printen</button><button class="secondary" onclick="showTab('dossier',document.querySelectorAll('.tab')[4])">◉ Voorbeeld rapport</button></div><div class="rvg">© RVG</div></section>
 <p class="hint" style="text-align:center"><a href="uitleg.html">Alle uitleg</a> · <a href="nieuw.html">Wat is er nieuw</a> · <a href="over-ons.html">Over ons</a> · <a href="contact.html">Contact</a> · <a href="privacy.html">Privacy</a></p>
-<p class="hint" id="appVersion" style="text-align:center;margin:2px 0 10px"><small>Versie 77 · 31-12-2026</small></p>
+<p class="hint" id="appVersion" style="text-align:center;margin:2px 0 10px"><small>Versie 78 · 31-12-2026</small></p>
 <p class="hint" style="text-align:center">VVA Check – Vehicle Verification Assistant · Alles over jouw auto. Met één kenteken.</p>
 <p style="text-align:center;margin:10px 0"><button type="button" class="secondary" id="installApp" hidden>📲 Installeer als app</button><span class="hint" id="iosInstallHint" hidden>Installeren op iPhone of iPad: tik op Deel en kies “Zet op beginscherm”.</span></p>
+<details class="panel fold" id="uitlegNieuws"><summary>📰 Uitleg en nieuws</summary>
 <section class="panel" id="watDoetVva" style="padding:14px 16px;margin-top:10px"><b>Wat doet VVA Check?</b><ol class="hint" id="watDoetStappen" style="margin:6px 0 0;padding-left:20px"><li><b>Kenteken invoeren</b> of een foto van het kenteken maken.</li><li><b>Controleren</b>: APK, terugroepacties, tellerstand en voertuiggegevens uit RDW-bronnen.</li><li><b>Laden</b>: laadpunten in de buurt met live beschikbaarheid en de kosten van een lading voor jouw auto.</li></ol><p class="hint" style="margin:8px 0 0">Koop je een occasion? Lees de <a href="occasion-controleren.html">checklist voor het controleren van een occasion</a>.</p></section>
 <section class="panel" style="padding:14px 16px;margin-top:10px"><b>Laatste EV-nieuws</b><ul class="hint" id="evNieuwsLijst" style="margin:6px 0 0"><li><a href="ev-nieuws.html#bankpas">Vattenfall: betalen bij de laadpaal met je bankpas</a> <small>(18 december)</small></li><li><a href="ev-nieuws.html#hyundai">Hyundai-rijders kunnen bij ruim 20.000 Tesla Superchargers laden</a> <small>(18 december)</small></li><li><a href="ev-nieuws.html#kabelmat">Maashorst: laden over de stoep met een kabelmat</a> <small>(18 december)</small></li><li><a href="ev-nieuws.html#subsidie">Meer geld voor subsidie op een gebruikte elektrische auto</a> <small>(17 december)</small></li><li><a href="ev-nieuws.html"><b>Alle EV-nieuws →</b></a></li></ul></section>
 <section class="panel" style="padding:14px 16px;margin-top:10px"><b>Handige uitleg</b><ul class="hint" id="handigeUitleg" style="margin:6px 0 0"><li><a href="apk-uitleg.html">APK uitgelegd: wanneer is keuren verplicht?</a></li><li><a href="terugroepacties.html">Terugroepacties: zo check je een auto</a></li><li><a href="ev-batterij-check.html">EV-batterij check: capaciteit, SoH en actieradius</a></li><li><a href="occasion-controleren.html">Occasion kopen: zo controleer je de auto met een kenteken</a></li><li><a href="laadkosten-uitleg.html">Laadkosten van een elektrische auto: thuis, openbaar en snelladen</a></li><li><a href="thuis-of-openbaar-laden.html">Thuis laden of openbaar laden: wat past bij jou?</a></li><li><a href="elektrische-occasion-kopen.html">Een elektrische occasion kopen: batterij, garantie en waar je op let</a></li><li><a href="wegenbelasting-uitleg.html">Wegenbelasting (motorrijtuigenbelasting): wat bepaalt wat je betaalt?</a></li><li><a href="winterrijden-elektrische-auto.html">Winterrijden met een Volvo EX30: bereik, verbruik en tips</a></li><li><a href="laadpassen-en-abonnementen.html">Laadpassen en abonnementen: wat kost laden met een pas?</a></li><li><a href="parkeren-bij-een-laadpaal.html">Parkeren bij een laadpaal: borden, boetes en blokkeertarief</a></li><li><a href="ev-vergelijken.html"><b>EV’s vergelijken: twee elektrische auto’s naast elkaar</b></a></li><li><a href="uitleg.html"><b>Alle uitleg bekijken →</b></a></li></ul></section>
+</details>
 <details class="panel privacy" id="privacy" style="padding:12px 16px;margin-top:10px">
 <summary><b>Privacy</b></summary>
 <ul class="hint">
