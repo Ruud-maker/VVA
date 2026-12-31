@@ -18,9 +18,13 @@
   box.querySelector('.sp-body').innerHTML='<p class="hint">Marktprijzen worden opgehaald…</p>';
   try{
    var t=new Date(),e=new Date(t.getTime()+864e5);
-   var r=await fetch('https://api.energy-charts.info/price?bzn=NL&start='+ymd(t)+'&end='+ymd(e),{cache:'no-store'});
-   if(!r.ok)throw Error('HTTP '+r.status);
-   var j=await r.json();
+   var j=null,why='';
+   try{var r1=await fetch('https://vva-ai-kenteken.vangompelruud.workers.dev/stroomprijs',{cache:'no-store',credentials:'omit'});
+    if(r1.ok)j=await r1.json();else why='koppeling HTTP '+r1.status;}catch(e1){why='koppeling niet bereikbaar'}
+   if(!j||!j.unix_seconds){
+    try{var r=await fetch('https://api.energy-charts.info/price?bzn=NL&start='+ymd(t)+'&end='+ymd(e),{cache:'no-store',credentials:'omit'});
+     if(!r.ok)throw Error('HTTP '+r.status);j=await r.json();}catch(e2){throw Error(why||'Load failed')}
+   }
    if(!j.unix_seconds||!j.price)throw Error('onverwacht antwoord');
    var now=Date.now()/1000-3600;
    data=hourly(j.unix_seconds,j.price).filter(function(x){return x.t>=now});

@@ -317,3 +317,4 @@ details.fold#uitlegNieuws>section{margin:0 12px 12px!important}
 .lookup{grid-template-columns:1fr!important}
 .lookupgroup:first-child{border:0!important;border-bottom:1px solid #d3e0f0!important;padding:0 0 12px!important}
 .tabs .tab{padding:10px 14px!important;font-size:14px!important}
+#energyFilterFold>#energyFilters{border-radius:0 0 16px 16px;margin:0!important}
