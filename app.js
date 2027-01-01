@@ -2293,7 +2293,7 @@ function renderDossiers(){const fd=x=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(S
 function loadDossier(i){const d=dossiers[i];ids.forEach(k=>set(k,d[k]||''));currentId=d.id;showTab('vehicle',document.querySelector('.tab'))}
 function deleteDossier(i){if(confirm('Dossier verwijderen uit deze browser?')){dossiers.splice(i,1);localStorage.setItem('vva_check_dossiers',JSON.stringify(dossiers));renderDossiers()}}
 function newRecord(){if(!confirm('Nieuw leeg dossier starten?'))return;ids.forEach(k=>{if($(k)&&k!=='rdwsource')$(k).value=''});$('rdwsource').value='Nog niet opgehaald';currentId=null}
-function download(name,data,type){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([data],{type}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1200)}
+function download(name,data,type){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([data],{type}));a.href=u;a.download=name;a.style.display='none';document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(u)},60000)}
 function exportCSV(){const rows=[ids,...dossiers.map(d=>ids.map(k=>d[k]||''))],csv='\ufeff'+rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(';')).join('\r\n');download('VVA-Check-dossiers.csv',csv,'text/csv;charset=utf-8')}
 function exportJSON(){download('VVA-Check-dossiers.json',JSON.stringify(dossiers,null,2),'application/json')}
 renderDossiers();
@@ -3250,4 +3250,4 @@ try { localStorage.removeItem('vvaAdminCode'); } catch (e) { /* opslag kan geblo
 ;(function(){try{var m=/[?&]kenteken=([A-Za-z0-9-]{4,8})(?:&|$)/.exec(location.search);if(!m)return;var run=function(){var i=document.getElementById('plate');if(!i||typeof lookupRDW!=='function')return;i.value=m[1].toUpperCase();if(typeof formatPlate==='function'){try{i.value=formatPlate(i.value)||i.value}catch(e){}}lookupRDW()};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(run,300)});else setTimeout(run,300)}catch(e){}})();
 
-function showExample(){showTab('vehicle');const e=document.getElementById('vvaExample');if(e){e.classList.add('force');setTimeout(()=>e.scrollIntoView({behavior:'smooth',block:'center'}),80)}}
+function showExample(){showTab('vehicle');const e=document.getElementById('vvaExample');if(e){e.classList.add('force');setTimeout(()=>e.scrollIntoView({behavior:'auto',block:'start'}),80);if(window.vvaToast)window.vvaToast('Dit is het voorbeeld met verzonnen gegevens.')}}

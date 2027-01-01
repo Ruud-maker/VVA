@@ -172,15 +172,19 @@ function buildXlsx(list){
 }
 
 function today(){return new Date().toISOString().slice(0,10)}
-function msg(t){var s=document.getElementById('dossierMsg');if(s){s.textContent=t}else{try{alert(t)}catch(e){}}}
+function msg(t){
+  var s=document.getElementById('dossierMsg');if(s)s.textContent=t;
+  var b=document.getElementById('vvaToast');
+  if(!b){b=document.createElement('div');b.id='vvaToast';b.setAttribute('role','status');b.setAttribute('aria-live','polite');
+    b.style.cssText='position:fixed;left:50%;bottom:92px;transform:translateX(-50%);max-width:88vw;background:#0B1B3A;color:#fff;padding:12px 16px;border-radius:12px;font-size:15px;z-index:99999;box-shadow:0 6px 24px rgba(0,0,0,.3);display:none;text-align:center';
+    document.body.appendChild(b)}
+  b.textContent=t;b.style.display='block';clearTimeout(b._t);b._t=setTimeout(function(){b.style.display='none'},5000);
+}
+window.vvaToast=msg;
 function saveBlob(blob,name){
-  try{
-    var f=new File([blob],name,{type:blob.type});
-    if(navigator.canShare&&navigator.canShare({files:[f]})&&/iPhone|iPad|Android/i.test(navigator.userAgent)){
-      navigator.share({files:[f],title:name}).catch(function(){download(name,blob,blob.type)});return;
-    }
-  }catch(e){}
-  download(name,blob,blob.type);
+  var u=URL.createObjectURL(blob),l=document.createElement('a');
+  l.href=u;l.download=name;l.rel='noopener';l.style.display='none';document.body.appendChild(l);l.click();
+  setTimeout(function(){l.remove();URL.revokeObjectURL(u)},60000);
 }
 
 window.exportXLSX=function(){
