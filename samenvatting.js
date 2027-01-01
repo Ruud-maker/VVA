@@ -100,7 +100,7 @@
   }
   h+='<div class="sum-actions"><button type="button" class="sum-btn primary" id="sumAll">Alle gegevens bekijken</button>'
    +'<button type="button" class="sum-btn" id="sumSave">💾 Opslaan in dossier</button>'+'<button type="button" class="sum-btn" id="sumShare">🔗 Deel overzicht</button>'+(/^\d{4}-\d{2}-\d{2}$/.test(val('apk'))?'<button type="button" class="sum-btn" id="sumApk">📅 APK-herinnering</button>':'')+(ev?'<button type="button" class="sum-btn" id="sumCharge">Laadpunten in de buurt</button><a class="sum-btn" href="'+esc(cmpHref(make,val('model'),year,net||gross))+'">EV’s vergelijken</a>':'')+'</div>'
-   +'<p class="sum-foot">Indicaties op basis van RDW en modelgegevens, geen garantie. Modelgegevens bijgewerkt op 24 december 2026. Fout gezien? <a href="mailto:vvacheck@home.nl?subject=Fout%20in%20VVA%20Check%20gegevens">Mail ons</a>.</p></div>';
+   +'<p class="sum-foot">Indicaties op basis van RDW en modelgegevens, geen garantie. Modelgegevens bijgewerkt op 24 december 2026. Fout gezien? <a href="mailto:info@vvacheck.nl?subject=Fout%20in%20VVA%20Check%20gegevens">Mail ons</a>.</p></div>';
   box.innerHTML=h;box.hidden=false;
   document.body.classList.add('has-sum');
   var slot=el('sumSlot'),stt=el('evSpecLookupStatus');if(slot&&stt)slot.appendChild(stt);
