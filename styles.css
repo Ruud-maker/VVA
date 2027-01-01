@@ -329,3 +329,8 @@ details.fold#uitlegNieuws>section{margin:0 12px 12px!important}
 #vvaExample .ex-list li{display:flex;flex-direction:column;gap:1px;font-size:14px}
 
 #vvaExample.force{display:block!important}
+
+/* v89 parkeer-apps */
+.park-apps{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.park-app{display:flex;align-items:center;justify-content:center;min-height:46px;padding:8px 10px;border:2px solid #0B1B3A;border-radius:12px;font-weight:700;text-decoration:none;color:#0B1B3A;background:#fff;text-align:center}
+.park-app:hover,.park-app:focus-visible{background:#22D3C5}
