@@ -327,3 +327,5 @@ details.fold#uitlegNieuws>section{margin:0 12px 12px!important}
 #vvaExample .ex-tag{display:inline-block;font-size:12px;font-weight:700;color:#0B1B3A;background:#22D3C5;border-radius:999px;padding:2px 10px}
 #vvaExample .ex-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 #vvaExample .ex-list li{display:flex;flex-direction:column;gap:1px;font-size:14px}
+
+#vvaExample.force{display:block!important}

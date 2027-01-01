@@ -3249,3 +3249,5 @@ try { localStorage.removeItem('vvaAdminCode'); } catch (e) { /* opslag kan geblo
 
 ;(function(){try{var m=/[?&]kenteken=([A-Za-z0-9-]{4,8})(?:&|$)/.exec(location.search);if(!m)return;var run=function(){var i=document.getElementById('plate');if(!i||typeof lookupRDW!=='function')return;i.value=m[1].toUpperCase();if(typeof formatPlate==='function'){try{i.value=formatPlate(i.value)||i.value}catch(e){}}lookupRDW()};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(run,300)});else setTimeout(run,300)}catch(e){}})();
+
+function showExample(){showTab('vehicle');const e=document.getElementById('vvaExample');if(e){e.classList.add('force');setTimeout(()=>e.scrollIntoView({behavior:'smooth',block:'center'}),80)}}
