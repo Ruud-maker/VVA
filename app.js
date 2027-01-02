@@ -2571,10 +2571,11 @@ function osmConnectorLabel(tags){
  Object.keys(map).forEach(k=>{const val=(tags||{})['socket:'+k];if(val&&val!=='no')out.push(map[k])});
  return out.join(', ');
 }
+function wazeLink(x){return 'https://waze.com/ul?ll='+x.lat+','+x.lon+'&navigate=yes'}
 function routeHtml(x){
- const g='https://www.google.com/maps/dir/?api=1&destination='+x.lat+','+x.lon+'&travelmode=driving';
- if(isIosDevice())return '<a href="https://maps.apple.com/?daddr='+x.lat+','+x.lon+'&dirflg=d" target="_blank" rel="noopener">Route in Apple Maps</a> · <a href="'+g+'" target="_blank" rel="noopener">Google Maps</a>';
- return '<a href="'+g+'" target="_blank" rel="noopener">Route / kaart</a>';
+ const g='https://www.google.com/maps/dir/?api=1&destination='+x.lat+','+x.lon+'&travelmode=driving',w=' · <a href="'+wazeLink(x)+'" target="_blank" rel="noopener">Waze</a>';
+ if(isIosDevice())return '<a href="https://maps.apple.com/?daddr='+x.lat+','+x.lon+'&dirflg=d" target="_blank" rel="noopener">Route in Apple Maps</a> · <a href="'+g+'" target="_blank" rel="noopener">Google Maps</a>'+w;
+ return '<a href="'+g+'" target="_blank" rel="noopener">Route in Google Maps</a>'+w;
 }
 function mapsSearchHtml(isElectric){
  const what='laadstations',p=energyPoint||{lat:0,lon:0};
@@ -2940,7 +2941,7 @@ try { localStorage.removeItem('vvaAdminCode'); } catch (e) { /* opslag kan geblo
   if(!p){box.textContent='Nog geen locatie bewaard.';return}
   const t=new Date(p.time),u=untilDate(p);let line='';
   if(u){const left=Math.round((u-Date.now())/60000);line='<br>Betaald tot <b>'+hm(u)+'</b>: '+(left>0?'nog <b'+(left<=10?' style="color:#a33"':'')+'>'+left+' min</b>':'<b style="color:#a33">verlopen</b>')}
-  box.innerHTML='🚗 Geparkeerd om <b>'+hm(t)+'</b> ('+pad(t.getDate())+'-'+pad(t.getMonth()+1)+'), '+ago(Date.now()-t.getTime())+(p.note?'<br>Notitie: <b>'+esc(p.note)+'</b>':'')+(p.acc?'<br><small>Nauwkeurigheid ongeveer '+Math.round(p.acc)+' m.</small>':'')+line+'<div style="margin-top:6px">'+walkHtml(p)+'</div><div style="margin-top:6px"><button type="button" class="secondary" id="parkClear" style="padding:6px 12px">Wissen</button></div>';
+  box.innerHTML='🚗 Geparkeerd om <b>'+hm(t)+'</b> ('+pad(t.getDate())+'-'+pad(t.getMonth()+1)+'), '+ago(Date.now()-t.getTime())+(p.note?'<br>Notitie: <b>'+esc(p.note)+'</b>':'')+(p.acc?'<br><small>Nauwkeurigheid ongeveer '+Math.round(p.acc)+' m.</small>':'')+line+'<div style="margin-top:6px">'+walkHtml(p)+'</div>'+(u&&u>new Date()?'<div style="margin-top:6px"><button type="button" class="secondary" id="parkIcs" style="padding:6px 12px">⏰ Herinnering in agenda</button></div>':'')+'<div style="margin-top:6px"><button type="button" class="secondary" id="parkClear" style="padding:6px 12px">Wissen</button></div>';
  }
  function save(){
   const st=$('parkSaved');
@@ -3032,7 +3033,7 @@ try { localStorage.removeItem('vvaAdminCode'); } catch (e) { /* opslag kan geblo
   return '<div class="pk">'+thumbHtml(x)+'<div class="pk-main"><div class="pk-title"><span>'+esc(x.name)+'</span><span class="pk-dist">'+dist+'</span></div>'+
    '<div class="pk-chips">'+chips(x)+'</div>'+(sub?'<div class="pk-sub">'+esc(sub)+'</div>':'')+
    (needAddr?'<div class="pk-sub pk-addr" data-lat="'+x.lat+'" data-lon="'+x.lon+'"></div>':'')+'</div>'+
-   evLine(x)+'<div class="pk-actions"><a class="btn secondary" href="'+route+'" target="_blank" rel="noopener">'+(ios?'Route in Apple Maps':'Route in Google Maps')+'</a>'+(ios?'<a class="btn secondary" href="'+g+'" target="_blank" rel="noopener">Route in Google Maps</a>':'')+'</div></div>';
+   evLine(x)+'<div class="pk-actions"><a class="btn secondary" href="'+route+'" target="_blank" rel="noopener">'+(ios?'Route in Apple Maps':'Route in Google Maps')+'</a>'+(ios?'<a class="btn secondary" href="'+g+'" target="_blank" rel="noopener">Route in Google Maps</a>':'')+'<a class="btn secondary" href="'+wazeLink(x)+'" target="_blank" rel="noopener">Route in Waze</a></div></div>';
  }
  const addrCache=new Map();
  async function fillAddrs(){
@@ -3252,6 +3253,17 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
 function showExample(){showTab('vehicle');const e=document.getElementById('vvaExample');if(e){e.classList.add('force');setTimeout(()=>e.scrollIntoView({behavior:'auto',block:'start'}),80);if(window.vvaToast)window.vvaToast('Dit is het voorbeeld met verzonnen gegevens.')}}
 
-document.addEventListener('click',function(e){const b=e.target.closest&&e.target.closest('.park-app[data-url]');if(!b)return;
- const n=b.getAttribute('data-app'),u=b.getAttribute('data-url');
- if(confirm('Zal ik de '+n+'-app openen?\n\nIs de app niet geïnstalleerd, dan opent de website van '+n+'. Je verlaat dan VVA Check.'))window.open(u,'_blank','noopener,noreferrer')});
+
+document.addEventListener('click',function(e){
+ if(!(e.target&&e.target.id==='parkIcs'))return;
+ try{
+  const p=JSON.parse(localStorage.getItem('vvaParkedCar')||'null');if(!p||!p.until)return;
+  const m=/^(\d{2}):(\d{2})$/.exec(p.until);if(!m)return;
+  const t=new Date(p.time),u=new Date(t);u.setHours(+m[1],+m[2],0,0);if(u<t)u.setDate(u.getDate()+1);
+  const f=d=>d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'T'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0')+'00';
+  const end=new Date(u.getTime()+5*60000);
+  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//VVA Check//NL','BEGIN:VEVENT','UID:park-'+u.getTime()+'@vvacheck.nl','DTSTAMP:'+new Date().toISOString().replace(/[-:]|\.\d+/g,''),'DTSTART:'+f(u),'DTEND:'+f(end),'SUMMARY:Parkeertijd verloopt'+(p.note?' ('+String(p.note).replace(/[\r\n,;]/g,' ')+')':''),'DESCRIPTION:Je betaalde parkeertijd loopt af. Gemaakt met vvacheck.nl','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Parkeertijd verloopt over 10 minuten','TRIGGER:-PT10M','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+  download('parkeer-herinnering.ics',ics,'text/calendar');
+  if(window.vvaToast)window.vvaToast('Herinnering gemaakt. Open het bestand om hem in je agenda te zetten.');
+ }catch(err){}
+});
