@@ -169,14 +169,14 @@
 
 <section class="tabpane" id="parking" role="tabpanel" aria-labelledby="tab-parking">
 <div class="panel card" id="parkApps"><div class="cardhead">📲 Parkeer-apps</div><div class="cardbody">
-<p class="hint">Open de app of website van een parkeeraanbieder om te betalen of een sessie te starten. VVA Check start zelf geen parkeersessie en krijgt geen gegevens van deze diensten. Je verlaat de site.</p>
+<p class="hint">Kies een parkeeraanbieder. VVA Check vraagt eerst of je de app wilt openen. Is de app niet geïnstalleerd, dan opent de website van de aanbieder. VVA Check start zelf geen parkeersessie en krijgt geen gegevens van deze diensten.</p>
 <div class="park-apps">
-<a class="park-app" href="https://www.parkmobile.nl/" target="_blank" rel="noopener noreferrer">Parkmobile</a>
-<a class="park-app" href="https://easypark.com/nl-nl" target="_blank" rel="noopener noreferrer">EasyPark</a>
-<a class="park-app" href="https://www.yellowbrick.nl/" target="_blank" rel="noopener noreferrer">Yellowbrick</a>
-<a class="park-app" href="https://www.parkbee.com/nl" target="_blank" rel="noopener noreferrer">ParkBee</a>
-<a class="park-app" href="https://www.q-park.nl/" target="_blank" rel="noopener noreferrer">Q-Park</a>
-<a class="park-app" href="https://www.parkline.nl/" target="_blank" rel="noopener noreferrer">Parkline</a>
+<button type="button" class="park-app" data-app="Parkmobile" data-url="https://www.parkmobile.nl/">Parkmobile</button>
+<button type="button" class="park-app" data-app="EasyPark" data-url="https://easypark.com/nl-nl">EasyPark</button>
+<button type="button" class="park-app" data-app="Yellowbrick" data-url="https://www.yellowbrick.nl/">Yellowbrick</button>
+<button type="button" class="park-app" data-app="ParkBee" data-url="https://www.parkbee.com/nl">ParkBee</button>
+<button type="button" class="park-app" data-app="Q-Park" data-url="https://www.q-park.nl/">Q-Park</button>
+<button type="button" class="park-app" data-app="Parkline" data-url="https://www.parkline.nl/">Parkline</button>
 </div></div></div>
 <div class="panel card"><div class="cardhead">🚗 Mijn auto geparkeerd</div><div class="cardbody">
 <p class="hint">Bewaar waar je auto staat. De locatie blijft alleen op dit apparaat en wordt nergens naartoe gestuurd.</p>
@@ -335,7 +335,7 @@
 </div></div></section>
 <section class="panel footer"><div class="actions"><button class="secondary" onclick="window.print()">▤ PDF rapport</button><button class="secondary" onclick="exportXLSX()">▦ Excel (.xlsx)</button><button class="secondary" onclick="exportCSV()">CSV</button><button class="secondary" onclick="window.print()">▣ Printen</button><button class="secondary" onclick="showExample()">◉ Voorbeeld rapport</button></div><div class="rvg">© RVG</div></section>
 <p class="hint" style="text-align:center"><a href="uitleg.html">Alle uitleg</a> · <a href="nieuw.html">Wat is er nieuw</a> · <a href="over-ons.html">Over ons</a> · <a href="contact.html">Contact</a> · <a href="privacy.html">Privacy</a></p>
-<p class="hint" id="appVersion" style="text-align:center;margin:2px 0 10px"><small>Versie 89 · 02-01-2027</small></p>
+<p class="hint" id="appVersion" style="text-align:center;margin:2px 0 10px"><small>Versie 90 · 02-01-2027</small></p>
 <p class="hint" style="text-align:center">VVA Check – Vehicle Verification Assistant · Alles over jouw auto. Met één kenteken.</p>
 <p style="text-align:center;margin:10px 0"><button type="button" class="secondary" id="installApp" hidden>📲 Installeer als app</button><span class="hint" id="iosInstallHint" hidden>Installeren op iPhone of iPad: tik op Deel en kies “Zet op beginscherm”.</span></p>
 <details class="panel fold" id="uitlegNieuws"><summary>📰 Uitleg en nieuws</summary>

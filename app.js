@@ -3251,3 +3251,7 @@ try { localStorage.removeItem('vvaAdminCode'); } catch (e) { /* opslag kan geblo
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(run,300)});else setTimeout(run,300)}catch(e){}})();
 
 function showExample(){showTab('vehicle');const e=document.getElementById('vvaExample');if(e){e.classList.add('force');setTimeout(()=>e.scrollIntoView({behavior:'auto',block:'start'}),80);if(window.vvaToast)window.vvaToast('Dit is het voorbeeld met verzonnen gegevens.')}}
+
+document.addEventListener('click',function(e){const b=e.target.closest&&e.target.closest('.park-app[data-url]');if(!b)return;
+ const n=b.getAttribute('data-app'),u=b.getAttribute('data-url');
+ if(confirm('Zal ik de '+n+'-app openen?\n\nIs de app niet geïnstalleerd, dan opent de website van '+n+'. Je verlaat dan VVA Check.'))window.open(u,'_blank','noopener,noreferrer')});
