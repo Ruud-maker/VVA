@@ -172,10 +172,21 @@ function clearVehiclePhoto(){
 function normalizePhotoToken(value){
  return String(value||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 }
+
+const PHOTO_COLORS={ZWART:['Zwart','#111827',['black','zwart','schwarz']],WIT:['Wit','#f8fafc',['white','wit','weiss','weiß','pearl']],GRIJS:['Grijs','#9ca3af',['grey','gray','grijs','grau','graphite','silver','zilver']],ZILVER:['Zilver','#c7ccd4',['silver','zilver','grey','gray']],BLAUW:['Blauw','#2563eb',['blue','blauw','blau']],ROOD:['Rood','#dc2626',['red','rood','rot']],GROEN:['Groen','#16a34a',['green','groen','grun','grün']],GEEL:['Geel','#facc15',['yellow','geel','gelb']],ORANJE:['Oranje','#f97316',['orange','oranje']],BRUIN:['Bruin','#7c4a21',['brown','bruin','braun']],BEIGE:['Beige','#e7d8b5',['beige','cream','crème']],PAARS:['Paars','#7c3aed',['purple','violet','paars','lila']],ROZE:['Roze','#ec4899',['pink','roze','rosa']],GOUD:['Goud','#d4af37',['gold','goud']]};
+function photoColorInfo(){const k=String(v('color')||'').trim().toUpperCase();return PHOTO_COLORS[k]||null}
+function renderPhotoColor(matched){
+ const el=$('vehiclePhotoColor');if(!el)return;const raw=String(v('color')||'').trim();
+ if(!raw){el.hidden=true;el.innerHTML='';return}
+ const c=photoColorInfo(),name=c?c[0]:raw.charAt(0)+raw.slice(1).toLowerCase();
+ el.innerHTML='<span class="pc-dot" style="background:'+(c?c[1]:'#e5e7eb')+'" aria-hidden="true"></span><span>Kleur volgens RDW: <b>'+esc(name)+'</b>. '+(matched?'De foto is gekozen op basis van deze kleur, maar kan toch afwijken.':'De foto kan een andere kleur hebben.')+'</span>';
+ el.hidden=false;
+}
 async function updateVehiclePhoto(){
  const make=v('make').trim(), model=v('model').trim();
  if(!make||!model){clearVehiclePhoto();saveLastVehicle();return}
  const request=++vehiclePhotoRequest;
+ renderPhotoColor(false);
  const year=(v('first')||'').slice(0,4);
  const query=[make,model,year].filter(Boolean).join(' ');
  const panel=$('vehiclePhotoPanel'), img=$('vehiclePhoto');
@@ -193,7 +204,7 @@ async function updateVehiclePhoto(){
   if(request!==vehiclePhotoRequest)return;
   const pages=Object.values(data.query?.pages||{});
   const makeTokens=normalizePhotoToken(make).split(' ').filter(t=>t.length>1);
-  const modelTokens=normalizePhotoToken(model).split(' ').filter(t=>t.length>1);
+  const modelTokens=normalizePhotoToken(model).split(' ').filter(Boolean); /* ook losse tekens zoals '3' of 'Y' tellen mee: anders matcht Model 3 ook Model Y */
   const yearToken=year && Number(year)>=2000 ? year : '';
   const rejectContext=/\b(fire|training|firestation|fire station|scrap|scrapyard|wreck|wrecked|salvage|crash|accident|damaged|damage|parts|spare parts|police|ambulance|taxi|rally|race|racing|prototype|scale model|toy|model car|interior|engine|gearbox|wheel|tyre|tire|auction|for sale|abandoned|burnt|burned)\b/i;
   const candidates=pages.map(p=>{
@@ -204,11 +215,13 @@ async function updateVehiclePhoto(){
     const context=titleRaw+' '+description;
     const titleTokens=title.split(' ');
     const hasMake=makeTokens.every(t=>titleTokens.includes(t));
-    const hasModel=modelTokens.every(t=>titleTokens.includes(t));
+    const hasSeq=(()=>{if(!modelTokens.length)return false;for(let i=0;i+modelTokens.length<=titleTokens.length;i++){if(modelTokens.every((t,j)=>titleTokens[i+j]===t))return true}return false})();
+    const hasModel=modelTokens.some(t=>t.length<2)?hasSeq:modelTokens.every(t=>titleTokens.includes(t));
     const hasYear=!yearToken||titleTokens.includes(yearToken);
     const rejected=rejectContext.test(context);
-    const score=(hasMake?7:0)+(hasModel?12:0)+(hasYear?6:0);
-    return {page:p,score,hasMake,hasModel,rejected};
+    const ci=photoColorInfo();const ctxNorm=normalizePhotoToken(context);const colorMatch=!!(ci&&ci[2].some(w=>(' '+ctxNorm+' ').includes(' '+normalizePhotoToken(w)+' ')));
+    const score=(hasMake?7:0)+(hasModel?12:0)+(hasYear?6:0)+(colorMatch?3:0);
+    return {page:p,score,hasMake,hasModel,rejected,colorMatch};
   }).filter(x=>x.hasMake&&x.hasModel&&!x.rejected&&x.score>=19&&x.page.imageinfo?.[0]?.thumburl);
   candidates.sort((a,b)=>b.score-a.score);
   const chosen=candidates[0];
@@ -219,6 +232,7 @@ async function updateVehiclePhoto(){
     return;
   }
   img.dataset.matchStatus='model-match';
+  img.dataset.colorMatch=chosen.colorMatch?'1':'';renderPhotoColor(!!chosen.colorMatch);
   const info=chosen.page.imageinfo[0];
   const meta=info.extmetadata||{};
   const plain=(x)=>String(x?.value||'').replace(/<[^>]*>/g,' ').replace(/&amp;/g,'&').replace(/&#39;/g,"'").replace(/&quot;/g,'\"').replace(/\s+/g,' ').trim();

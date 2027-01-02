@@ -330,3 +330,8 @@ details.fold#uitlegNieuws>section{margin:0 12px 12px!important}
 
 #vvaExample.force{display:block!important}
 
+
+/* v97 kleur bij voertuigfoto */
+.photo-color{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:14px}
+.photo-color[hidden]{display:none}
+.pc-dot{flex:none;width:18px;height:18px;border-radius:50%;border:1px solid #9aa4b2}

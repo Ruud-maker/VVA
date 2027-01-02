@@ -68,7 +68,7 @@
   <div class="cardhead">Voertuigfoto</div>
   <div class="cardbody" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
     <img id="vehiclePhoto" alt="Foto van het herkende voertuig" style="width:min(100%,360px);max-height:220px;object-fit:contain;border-radius:10px;background:#f3f5f7"/>
-    <div><b id="vehiclePhotoTitle">Voertuig</b><div class="hint" id="vehiclePhotoNote">Afbeelding gevonden op Wikimedia Commons; controleer of de uitvoering overeenkomt.</div></div>
+    <div><b id="vehiclePhotoTitle">Voertuig</b><div class="hint" id="vehiclePhotoNote">Afbeelding gevonden op Wikimedia Commons; controleer of de uitvoering overeenkomt.</div><div class="photo-color" id="vehiclePhotoColor" hidden></div></div>
   </div>
 </div>
 <div id="evSpecLookupStatus" hidden class="result" role="status" aria-live="polite" style="margin:10px 0">Na invoer van een kenteken raadpleegt VVA de RDW-gegevens en bepaalt automatisch of het om een BEV of PHEV gaat. Aanvullende modelgegevens worden alleen ingevuld als de uitvoering betrouwbaar kan worden herkend.</div>
@@ -344,7 +344,7 @@
 </div></div></section>
 <section class="panel footer"><div class="actions"><button class="secondary" onclick="window.print()">▤ PDF rapport</button><button class="secondary" onclick="exportXLSX()">▦ Excel (.xlsx)</button><button class="secondary" onclick="exportCSV()">CSV</button><button class="secondary" onclick="window.print()">▣ Printen</button><button class="secondary" onclick="showExample()">◉ Voorbeeld rapport</button></div><div class="rvg">© RVG</div></section>
 <p class="hint" style="text-align:center"><a href="uitleg.html">Alle uitleg</a> · <a href="nieuw.html">Wat is er nieuw</a> · <a href="over-ons.html">Over ons</a> · <a href="contact.html">Contact</a> · <a href="privacy.html">Privacy</a></p>
-<p class="hint" id="appVersion" style="text-align:center;margin:2px 0 10px"><small>Versie 95 · 02-01-2027</small></p>
+<p class="hint" id="appVersion" style="text-align:center;margin:2px 0 10px"><small>Versie 97 · 02-01-2027</small></p>
 <p class="hint" style="text-align:center">VVA Check – Vehicle Verification Assistant · Alles over jouw auto. Met één kenteken.</p>
 <p style="text-align:center;margin:10px 0"><button type="button" class="secondary" id="installApp" hidden>📲 Installeer als app</button><span class="hint" id="iosInstallHint" hidden>Installeren op iPhone of iPad: tik op Deel en kies “Zet op beginscherm”.</span></p>
 <details class="panel fold" id="uitlegNieuws"><summary>📰 Uitleg en nieuws</summary>
