@@ -190,6 +190,24 @@
 </div></div>
 </section>
 <section class="tabpane" id="evcheck" role="tabpanel" aria-labelledby="tab-evcheck">
+<details class="fold" id="evWinter" open><summary>❄️ Winterbereik-indicatie</summary><div class="panel card" style="margin-top:10px"><div class="cardbody">
+<p class="hint">Een grove schatting van hoe ver je komt bij kou, op basis van de WLTP-actieradius. Het is geen meting en geen opgave van de fabrikant.</p>
+<div class="vehiclegrid">
+<label for="wtWltp">WLTP-actieradius (km)</label><input id="wtWltp" type="number" min="50" max="1200" step="1" inputmode="numeric" placeholder="Wordt ingevuld na kenteken"/>
+<label for="wtTemp">Buitentemperatuur: <b id="wtTempLbl">0 °C</b></label><input id="wtTemp" type="range" min="-20" max="25" step="1" value="0"/>
+<label for="wtSpeed">Rijstijl</label><select id="wtSpeed"><option value="mix">Gemengd (stad en snelweg)</option><option value="hw">Vooral snelweg (120 km/u)</option></select>
+<label for="wtHeat">Warmtepomp</label><select id="wtHeat"><option value="unk">Weet ik niet</option><option value="yes">Ja</option><option value="no">Nee</option></select>
+</div>
+<div class="result" id="wtResult" aria-live="polite">Vul de actieradius in.</div>
+<p class="hint" style="margin-top:8px">Gebaseerd op openbare winterproeven (onder meer de Noorse autoclub NAF, ANWB en Recurrent). Echte waarden verschillen per auto, rijstijl, wind, accu en verwarming.</p>
+</div></div></details>
+<details class="fold" id="evChecklist"><summary>🧾 Checklist: gebruikte elektrische auto kopen</summary><div class="panel card" style="margin-top:10px"><div class="cardbody">
+<p class="hint">Vink af wat je hebt gecontroleerd. Je vinkjes blijven op dit apparaat bewaard.</p>
+<div class="result" id="ckAuto">Zoek eerst een kenteken op om hier de gegevens uit de RDW te zien.</div>
+<div id="ckList"></div>
+<div class="actions" style="margin-top:10px"><button type="button" class="secondary" id="ckCopy">📋 Kopieer checklist</button><button type="button" class="secondary" id="ckReset">Alles wissen</button></div>
+<div class="hint" id="ckMsg" aria-live="polite"></div>
+</div></div></details>
 <div class="panel card">
   <div class="cardhead">⚡ EV Check – batterij, actieradius &amp; gebruikskosten</div>
   <div class="cardbody">
@@ -325,7 +343,7 @@
 </div></div></section>
 <section class="panel footer"><div class="actions"><button class="secondary" onclick="window.print()">▤ PDF rapport</button><button class="secondary" onclick="exportXLSX()">▦ Excel (.xlsx)</button><button class="secondary" onclick="exportCSV()">CSV</button><button class="secondary" onclick="window.print()">▣ Printen</button><button class="secondary" onclick="showExample()">◉ Voorbeeld rapport</button></div><div class="rvg">© RVG</div></section>
 <p class="hint" style="text-align:center"><a href="uitleg.html">Alle uitleg</a> · <a href="nieuw.html">Wat is er nieuw</a> · <a href="over-ons.html">Over ons</a> · <a href="contact.html">Contact</a> · <a href="privacy.html">Privacy</a></p>
-<p class="hint" id="appVersion" style="text-align:center;margin:2px 0 10px"><small>Versie 92 · 02-01-2027</small></p>
+<p class="hint" id="appVersion" style="text-align:center;margin:2px 0 10px"><small>Versie 93 · 02-01-2027</small></p>
 <p class="hint" style="text-align:center">VVA Check – Vehicle Verification Assistant · Alles over jouw auto. Met één kenteken.</p>
 <p style="text-align:center;margin:10px 0"><button type="button" class="secondary" id="installApp" hidden>📲 Installeer als app</button><span class="hint" id="iosInstallHint" hidden>Installeren op iPhone of iPad: tik op Deel en kies “Zet op beginscherm”.</span></p>
 <details class="panel fold" id="uitlegNieuws"><summary>📰 Uitleg en nieuws</summary>
@@ -347,6 +365,7 @@
 <script src="consent.js"></script>
 <script src="app.js"></script>
 <script src="export-excel.js" defer></script>
+<script src="evtools.js" defer></script>
 <script src="pwa.js"></script>
 <script src="evnieuws.js" defer></script>
 <script src="samenvatting.js" defer></script>
